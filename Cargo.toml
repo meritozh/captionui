@@ -10,7 +10,7 @@ publish = false
 
 [workspace.dependencies]
 gpui-plot = { path = "crates/gpui-plot" }
-gpui-kit = "0.11.0"
+gpui-kit = "0.12.0"
 chrono = "0.4"
 
 [profile.dev]
