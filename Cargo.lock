@@ -350,7 +350,7 @@ dependencies = [
  "proc-macro2",
  "quote",
  "regex",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "shlex 1.3.0",
  "syn 2.0.119",
 ]
@@ -2687,7 +2687,7 @@ dependencies = [
  "markup5ever_rcdom",
  "nsh-core",
  "regex",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "serde",
  "serde_json",
  "unicode-segmentation",
@@ -2716,7 +2716,7 @@ dependencies = [
  "percent-encoding",
  "resvg",
  "rust-i18n",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "rustls",
  "rustls-platform-verifier",
  "serde",
@@ -2752,7 +2752,7 @@ dependencies = [
  "objc2",
  "objc2-io-surface",
  "oxc_sourcemap",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "serde_json",
  "tokio",
  "ureq",
@@ -2779,7 +2779,7 @@ dependencies = [
  "percent-encoding",
  "quickjs-jit",
  "quickjs-jit-stdlib",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "serde",
  "serde_json",
  "thiserror",
@@ -2837,7 +2837,7 @@ dependencies = [
  "objc2-foundation",
  "objc2-image-io",
  "objc2-ui-kit",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "serde_json",
  "unicode-bidi",
 ]
@@ -2857,7 +2857,7 @@ dependencies = [
  "nsh-engine",
  "pango",
  "pangocairo",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "serde_json",
  "skrifa",
 ]
@@ -2887,7 +2887,7 @@ dependencies = [
  "objc2-io-kit",
  "objc2-io-surface",
  "objc2-quartz-core",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "serde_json",
  "unicode-bidi",
 ]
@@ -2904,7 +2904,7 @@ dependencies = [
  "nsh-base",
  "nsh-core",
  "nsh-engine",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "serde_json",
  "skrifa",
  "url",
@@ -2921,7 +2921,7 @@ dependencies = [
  "image",
  "nsh-base",
  "nsh-core",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "serde_json",
  "smallvec",
 ]
@@ -3217,7 +3217,7 @@ checksum = "1133371a5fadc14b9f66a8fec14be3564a77647c7ab21b1ef0ec973bd82613ce"
 dependencies = [
  "base64-simd",
  "json-escape-simd",
- "rustc-hash 2.1.3",
+ "rustc-hash 2.1.4",
  "serde",
  "serde_json",
 ]
@@ -4180,9 +4180,9 @@ checksum = "08d43f7aa6b08d49f382cde6a7982047c3426db949b1424bc4b7ec9ae12c6ce2"
 
 [[package]]
 name = "rustc-hash"
-version = "2.1.3"
+version = "2.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b1e7f9a428571be2dc5bc0505c13fb6bf936822b894ec87abf8a08a4e51742d"
+checksum = "ca420ddf5554e546a707e0ecb8bd311d505ee00b40982a7064b8bdc48aa59336"
 
 [[package]]
 name = "rustc_version"
