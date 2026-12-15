@@ -5,7 +5,7 @@
 //! which is what Plot's `lineY` with an `x` draws.
 
 use crate::prelude::*;
-use gpui_plot::{Anchor, Mapper, WindowReducer};
+use nsh_plot::{Anchor, Mapper, WindowReducer};
 
 pub fn examples() -> Vec<Example> {
     vec![
@@ -18,7 +18,7 @@ pub fn examples() -> Vec<Example> {
 }
 
 /// The temperature axis the San Francisco charts share.
-fn temperature_axis(y: gpui_plot::ScaleOptions) -> gpui_plot::ScaleOptions {
+fn temperature_axis(y: nsh_plot::ScaleOptions) -> nsh_plot::ScaleOptions {
     y.grid(true).label("Temperature (°F)")
 }
 

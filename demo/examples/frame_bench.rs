@@ -1,114 +1,89 @@
-//! Time the docs window's frames while the pointer moves over a page.
-//!
-//! Compares the docs view (a cached view per chart, each a `RetainedPlot`)
-//! with the way it used to draw a page, every plot rebuilt and re-resolved
-//! on every frame:
+//! Benchmark interactive hover latency on NSH's layered RetainedPlot vs
+//! re-resolving and re-recording every frame.
 //!
 //! ```sh
-//! BENCH_PAGE=transforms/group cargo run --release -p gpui-plot-demo --example frame_bench
+//! BENCH_PAGE=transforms/group cargo run --release -p nsh-plot-demo --example frame_bench
 //! ```
 
 use std::time::Instant;
 
-use gpui_kit::{
-    IntoElement, ParentElement, Render, Styled, TestAppContext, VisualTestContext, div, point, px,
-};
-use gpui_plot_demo::docs::Docs;
-use gpui_plot_demo::examples::{self, Example};
-
-/// The page drawn the old way: every chart built (twice) and resolved on
-/// every render.
-struct Legacy {
-    examples: Vec<Example>,
-}
-
-impl Render for Legacy {
-    fn render(
-        &mut self,
-        _: &mut gpui_kit::Window,
-        _: &mut gpui_kit::Context<Self>,
-    ) -> impl IntoElement {
-        let mut column = div().flex().flex_col().gap_6().p_6().size_full();
-        for example in &self.examples {
-            column = column.child(
-                div()
-                    .w(px(640.))
-                    .h(px((example.build)().natural_height(640.)))
-                    .child((example.build)().id(example.id())),
-            );
-        }
-        column
-    }
-}
-
-/// Move the pointer across the window `moves` times; the mean and worst
-/// frame, in milliseconds.
-fn sweep(window: &mut VisualTestContext, moves: usize) -> (f64, f64) {
-    let mut total = 0.;
-    let mut worst: f64 = 0.;
-    for i in 0..moves {
-        let x = 60. + (i * 37 % 560) as f32;
-        let y = 120. + (i * 53 % 700) as f32;
-        let start = Instant::now();
-        window.simulate_mouse_move(
-            point(px(x), px(y)),
-            Option::<gpui_kit::MouseButton>::None,
-            Default::default(),
-        );
-        window.run_until_parked();
-        let ms = start.elapsed().as_secs_f64() * 1e3;
-        total += ms;
-        worst = worst.max(ms);
-    }
-    (total / moves as f64, worst)
-}
+use nsh_core::prelude::{Size, point, px};
+use nsh_plot::{PlotTheme, RetainedPlot};
+use nsh_plot_demo::examples::{self, Example};
 
 fn main() {
     let page = std::env::var("BENCH_PAGE").unwrap_or_else(|_| "transforms/group".into());
     let (section, name) = page.split_once('/').expect("BENCH_PAGE is section/page");
-    let moves = 40;
+    let moves = 60usize;
+    let theme = PlotTheme::default();
 
-    let dispatcher = gpui_kit::TestDispatcher::new(0);
-    let mut cx = TestAppContext::build(dispatcher, Some("frame_bench"));
-    cx.update(gpui_kit::init);
-
-    // The old way.
     let page_examples: Vec<Example> = examples::examples()
         .into_iter()
         .filter(|e| e.section == section && e.page == name)
         .collect();
     let n = page_examples.len();
-    let start = Instant::now();
-    let (_, window) = cx.add_window_view(|_, _| Legacy {
-        examples: page_examples,
-    });
-    window.run_until_parked();
-    let first = start.elapsed().as_secs_f64() * 1e3;
-    let (mean, worst) = sweep(window, moves);
-    println!("{page} ({n} charts)");
-    println!(
-        "  rebuilt every frame: first frame {first:7.1} ms, pointer move mean {mean:7.1} ms, worst {worst:7.1} ms"
-    );
+    assert!(n > 0, "no examples on page {page}");
 
-    // The docs view: one cached view per chart, each resolved once.
+    // 1. Fresh rebuild + re-record every frame.
     let start = Instant::now();
-    let (docs, window) = cx.add_window_view(|_, _| {
-        let mut docs = Docs::new();
-        let index = docs.page_index(section, name).expect("no such page");
-        docs.select(index);
-        docs
-    });
-    window.run_until_parked();
-    let first = start.elapsed().as_secs_f64() * 1e3;
-    // Build every chart, as the frames after the first would.
-    let start = Instant::now();
-    while !docs.read_with(window, |docs, _| docs.is_built()) {
-        window.update(|window, cx| docs.update(cx, |docs, cx| docs.build_charts(window, cx)));
-        window.run_until_parked();
+    let mut fresh_total = 0.0;
+    let mut fresh_worst = 0.0_f64;
+    for _ in 0..5 {
+        let t0 = Instant::now();
+        for ex in &page_examples {
+            let mut p = (ex.build)();
+            let h = p.natural_height(640.0);
+            let _ = p.render_drawing(Size::new(px(640.0), px(h)), &theme, 2.0);
+        }
+        let ms = t0.elapsed().as_secs_f64() * 1e3;
+        fresh_total += ms;
+        fresh_worst = fresh_worst.max(ms);
     }
-    let built = start.elapsed().as_secs_f64() * 1e3;
-    let (mean, worst) = sweep(window, moves);
+    let fresh_first = start.elapsed().as_secs_f64() * 1e3 / 5.0;
+
+    // 2. RetainedPlot (memoized static canvas + O(N) hover hit-test only).
+    let t0 = Instant::now();
+    let retained: Vec<(RetainedPlot, f32)> = page_examples
+        .iter()
+        .map(|ex| {
+            let p = (ex.build)().retained();
+            let h = p.natural_height(640.0);
+            let _ = p.cached_drawing(Size::new(px(640.0), px(h)), &theme, 2.0);
+            (p, h)
+        })
+        .collect();
+    let build_ms = t0.elapsed().as_secs_f64() * 1e3;
+
+    let mut hover_total = 0.0;
+    let mut hover_worst = 0.0_f64;
+    let mut hits = 0usize;
+    for i in 0..moves {
+        let x = 60.0 + (i * 37 % 540) as f32;
+        let t0 = Instant::now();
+        for (p, h) in &retained {
+            // Static canvas lookup is O(1) cache hit; only hit_test runs on hover.
+            let _ = p.cached_drawing(Size::new(px(640.0), px(*h)), &theme, 2.0);
+            let y = 20.0 + ((i * 53) as f32 % (*h - 40.0).max(20.0));
+            if p.hit_test(point(px(x), px(y))).is_some() {
+                hits += 1;
+            }
+        }
+        let ms = t0.elapsed().as_secs_f64() * 1e3;
+        hover_total += ms;
+        hover_worst = hover_worst.max(ms);
+    }
+
+    println!("{page} ({n} charts):");
     println!(
-        "  retained + cached:   first frame {first:7.1} ms, charts built in {built:7.1} ms, pointer move mean {mean:7.1} ms, worst {worst:7.1} ms"
+        "  rebuilt every frame: mean {:7.2} ms, worst {:7.2} ms",
+        fresh_total / 5.0,
+        fresh_worst
     );
+    println!(
+        "  retained + layered:  initial build {:7.2} ms, pointer move mean {:7.3} ms, worst {:7.3} ms ({hits} hits)",
+        build_ms,
+        hover_total / moves as f64,
+        hover_worst
+    );
+    let _ = fresh_first;
 }

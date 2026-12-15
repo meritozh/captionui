@@ -1,7 +1,7 @@
 //! Normalize transform: `transforms/normalize.md`.
 
 use crate::prelude::*;
-use gpui_plot::{GroupConfig, GroupOutput};
+use nsh_plot::{GroupConfig, GroupOutput};
 
 pub fn examples() -> Vec<Example> {
     vec![

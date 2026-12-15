@@ -21,9 +21,10 @@ pub fn examples() -> Vec<Example> {
 
 /// `Plot.lineY(aapl, {x: "Date", y: "Close", tip: true}).plot({y: {grid: true}})`
 fn e01() -> Plot {
-    line_y(data::aapl())
+    line(data::aapl())
         .x("Date")
         .y("Close")
+        .tip(true)
         .plot()
         .y(|y| y.grid(true))
 }
@@ -76,27 +77,37 @@ fn e02() -> Plot {
 /// dot's hover tooltip title; there is no pointer transform or filter.
 fn e03() -> Plot {
     let has_info = |d: &Table| d.text("info").is_some_and(|s| !s.is_empty());
-    Plot::plot().grid(true).mark(
-        dot(data::olympians())
-            .x("weight")
-            .y("height")
-            .fy("sex")
-            .sort("info", false)
-            .stroke(move |d: &Table| {
-                if has_info(d) {
-                    gpui_plot::css::parse("black").unwrap()
-                } else {
-                    gpui_plot::css::parse("#aaa").unwrap()
-                }
-            })
-            .tip_title(|d: &Table| {
-                Value::text(format!(
-                    "{}\n\n{}",
-                    d.value("name").label(),
-                    d.value("info").label()
-                ))
-            }),
-    )
+    Plot::plot()
+        .grid(true)
+        .mark(
+            dot(data::olympians())
+                .x("weight")
+                .y("height")
+                .fy("sex")
+                .sort("info", false)
+                .stroke(move |d: &Table| {
+                    if has_info(d) {
+                        nsh_plot::css::parse("black").unwrap()
+                    } else {
+                        nsh_plot::css::parse("#aaa").unwrap()
+                    }
+                }),
+        )
+        .mark(
+            tip(data::olympians())
+                .x("weight")
+                .y("height")
+                .fy("sex")
+                .filter(move |d: &Table| has_info(d))
+                .tip_title(|d: &Table| {
+                    Value::text(format!(
+                        "{}\n\n{}",
+                        d.value("name").label(),
+                        d.value("info").label()
+                    ))
+                })
+                .pointer(),
+        )
 }
 
 /// The extra `channels: {name, sport}` become the tooltip title.
@@ -105,13 +116,9 @@ fn e04() -> Plot {
         .x("weight")
         .y("height")
         .stroke("sex")
-        .tip_title(|d: &Table| {
-            Value::text(format!(
-                "name {}\nsport {}",
-                d.value("name").label(),
-                d.value("sport").label()
-            ))
-        })
+        .channel("name", "name")
+        .channel("sport", "sport")
+        .tip(true)
         .plot()
 }
 
@@ -122,6 +129,7 @@ fn e05() -> Plot {
         .fill("sex")
         .bin(Thresholds::Auto)
         .bin_output("y", GroupReducer::Count)
+        .tip(true)
         .plot()
 }
 
@@ -138,6 +146,7 @@ fn e06() -> Plot {
         .fill("sex")
         .bin(Thresholds::Auto)
         .bin_output("y", GroupReducer::Sum)
+        .tip(true)
         .plot()
         .y(|y| y.label("Frequency"))
 }
@@ -149,16 +158,13 @@ fn e07() -> Plot {
         .x("weight")
         .y("height")
         .stroke("sex")
-        .tip_title(|d: &Table| {
-            Value::text(format!(
-                "name {}\nsport {}\ncountry {}\nheight {}m\nweight {}kg",
-                d.value("name").label(),
-                d.value("sport").label(),
-                d.value("nationality").label(),
-                d.value("height").label(),
-                d.value("weight").label(),
-            ))
-        })
+        .channel("name", "name")
+        .channel("sport", "sport")
+        .channel("country", "nationality")
+        .tip(true)
+        .tip_format("y", |v: &Value| format!("{}m", v.label()))
+        .tip_format("x", |v: &Value| format!("{}kg", v.label()))
+        .tip_hide("stroke")
         .plot()
 }
 

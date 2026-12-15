@@ -1,13 +1,7 @@
-//! Pointer transform <VersionBadge version="0.6.7" />: `interactions/pointer.md`.
+//! Pointer transform: `interactions/pointer.md`.
 //!
-//! There is no pointer transform: a mark wrapped in `Plot.pointer` draws only
-//! the datum nearest the pointer, so until the pointer moves it draws
-//! nothing. Those marks are left out below (noted where they were), and the
-//! plot's built-in hover layer, on by default, stands in for them: it
-//! highlights the nearest datum and shows a tooltip.
-//!
-//! `Plot.lineY` with an explicit `x` is ported as `line`: the library's
-//! `line_y` ignores the `x` channel and spreads points by index.
+//! Each example matches Observable Plot's `Plot.pointer` / `Plot.pointerX`
+//! transform and `tip: "x"` option directly.
 
 use crate::prelude::*;
 
@@ -26,9 +20,14 @@ pub fn examples() -> Vec<Example> {
 
 fn e01() -> Plot {
     Plot::plot()
-        // Plot.dot(penguins, Plot.pointer({x: "culmen_length_mm", y:
-        // "culmen_depth_mm", fill: "red", r: 8})): the hovered datum's
-        // highlight.
+        .mark(
+            dot(data::penguins())
+                .x("culmen_length_mm")
+                .y("culmen_depth_mm")
+                .fill("red")
+                .r(8.)
+                .pointer(),
+        )
         .mark(
             dot(data::penguins())
                 .x("culmen_length_mm")
@@ -38,7 +37,7 @@ fn e01() -> Plot {
 
 /// `Plot.lineY(aapl, {x: "Date", y: "Close", tip: "x"}).plot()`
 fn e02() -> Plot {
-    line(data::aapl()).x("Date").y("Close").plot()
+    line(data::aapl()).x("Date").y("Close").tip_x().plot()
 }
 
 fn e03() -> Plot {
@@ -46,12 +45,11 @@ fn e03() -> Plot {
         line(data::bls_industry_unemployment())
             .x("date")
             .y("unemployed")
-            .stroke("industry"),
+            .stroke("industry")
+            .tip_x(),
     )
 }
 
-/// The bin reads only a field, not the docs' `x: (d) => Math.log10(d.Volume)`
-/// accessor, so the log is precomputed into a `logVolume` field.
 fn e04() -> Plot {
     let aapl: Dataset = data::aapl()
         .rows()
@@ -67,7 +65,8 @@ fn e04() -> Plot {
             rect_y(aapl.clone())
                 .x("logVolume")
                 .bin(Thresholds::Count(40))
-                .bin_output("y", GroupReducer::Count),
+                .bin_output("y", GroupReducer::Count)
+                .tip_x(),
         )
         .mark(
             dot(aapl)
@@ -84,9 +83,35 @@ fn e05() -> Plot {
         .height(160.)
         .y(|y| y.axis(AxisAnchor::Right).grid(true).nice(true))
         .mark(line(data::aapl()).x("Date").y("Close"))
-    // Plot.ruleX(aapl, Plot.pointerX({x: "Date", py: "Close", stroke: "red"})),
-    // Plot.dot(aapl, Plot.pointerX({x: "Date", y: "Close", stroke: "red"})),
-    // Plot.text(aapl, Plot.pointerX({px: "Date", py: "Close", dy: -17,
-    //   frameAnchor: "top-left", text: …})): the pointer-driven marks, and
-    // their `px`/`py` target channels, have no counterpart.
+        .mark(
+            rule_x(data::aapl())
+                .x("Date")
+                .py("Close")
+                .stroke("red")
+                .pointer_x(),
+        )
+        .mark(
+            dot(data::aapl())
+                .x("Date")
+                .y("Close")
+                .stroke("red")
+                .pointer_x(),
+        )
+        .mark(
+            text(data::aapl())
+                .px("Date")
+                .py("Close")
+                .dy(-17.)
+                .frame_anchor(FrameAnchor::TopLeft)
+                .font_variant("tabular-nums")
+                .text(|d: &Table| {
+                    let date = match d.value("Date") {
+                        Value::Date(dt) => format_time("%Y-%m-%d", dt),
+                        other => other.label().to_string(),
+                    };
+                    let close = d.number("Close").map(|n| format!("{n:.2}")).unwrap_or_default();
+                    Value::text(format!("Date {date}   Close {close}"))
+                })
+                .pointer_x(),
+        )
 }

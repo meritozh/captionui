@@ -3,8 +3,8 @@
 use std::f64::consts::PI;
 
 use crate::prelude::*;
-use gpui_plot::GeoProjection;
-use gpui_plot::geo;
+use nsh_plot::GeoProjection;
+use nsh_plot::geo;
 
 pub fn examples() -> Vec<Example> {
     vec![
@@ -33,6 +33,7 @@ fn e01() -> Plot {
         .mark(
             geo(data::counties_unemployment())
                 .fill("unemployment")
+                .tip(true)
                 .tip_title(|d: &Table| {
                     Value::text(format!(
                         "{} {}%",
@@ -109,12 +110,12 @@ fn e04() -> Plot {
                 .geometry(|d: &Table| {
                     geo_circle(
                         [-175.38, -20.57],
-                        d.number(gpui_plot::table::VALUE).unwrap_or(0.),
+                        d.number(nsh_plot::table::VALUE).unwrap_or(0.),
                     )
                     .into_value()
                 })
                 .stroke(ColorChannel::number(|d: &Table| {
-                    d.number(gpui_plot::table::VALUE).unwrap_or(0.)
+                    d.number(nsh_plot::table::VALUE).unwrap_or(0.)
                 }))
                 .stroke_width(2.),
         )
@@ -124,7 +125,7 @@ fn e04() -> Plot {
 fn e05() -> Plot {
     Plot::plot()
         .projection("albers-usa")
-        .mark(geo(data::states()).stroke_opacity(0.1).tip_title("name"))
+        .mark(geo(data::states()).stroke_opacity(0.1).tip(true).tip_title("name"))
         .mark(geo(data::nation()))
         .mark(
             dot(data::states())
@@ -147,6 +148,7 @@ fn e06() -> Plot {
                 .fy("date")
                 .r(1.5)
                 .fill("blue")
+                .tip(true)
                 .tip_title("date"),
         )
         .mark(

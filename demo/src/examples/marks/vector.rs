@@ -73,9 +73,9 @@ fn e02() -> Plot {
                 .length(length_scale(&counties, length, 12., true))
                 .stroke(|d: &Table| {
                     if d.num("margin2020") > 0. {
-                        gpui_plot::css::parse("red").unwrap()
+                        nsh_plot::css::parse("red").unwrap()
                     } else {
-                        gpui_plot::css::parse("blue").unwrap()
+                        nsh_plot::css::parse("blue").unwrap()
                     }
                 })
                 .rotate(|d: &Table| if d.num("margin2020") > 0. { 60. } else { -60. }),

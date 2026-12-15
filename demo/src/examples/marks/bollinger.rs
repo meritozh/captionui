@@ -3,7 +3,7 @@
 use chrono::NaiveDate;
 
 use crate::prelude::*;
-use gpui_plot::Mapper;
+use nsh_plot::Mapper;
 
 pub fn examples() -> Vec<Example> {
     vec![

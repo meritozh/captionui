@@ -5,7 +5,7 @@
 //! `zero`, `fx`/`fy`) are noted where an example drops them.
 
 use crate::prelude::*;
-use gpui_plot::auto::{AutoChannel, AutoMark, AutoOptions};
+use nsh_plot::auto::{AutoChannel, AutoMark, AutoOptions};
 
 pub fn examples() -> Vec<Example> {
     vec![

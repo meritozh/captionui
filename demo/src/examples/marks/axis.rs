@@ -1,6 +1,6 @@
 //! Axis mark: `marks/axis.md`.
 
-use gpui_plot::ScaleOptions;
+use nsh_plot::ScaleOptions;
 
 use crate::prelude::*;
 

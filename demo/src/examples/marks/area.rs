@@ -58,7 +58,7 @@ fn shuffled_aapl() -> Dataset {
 }
 
 /// The docs' `y: {transform: (d) => d / 1000, label: …}`.
-fn thousands(y: gpui_plot::ScaleOptions) -> gpui_plot::ScaleOptions {
+fn thousands(y: nsh_plot::ScaleOptions) -> nsh_plot::ScaleOptions {
     y.transform(|d| d / 1000.).label("Unemployed (thousands)")
 }
 

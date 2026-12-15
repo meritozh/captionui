@@ -1,7 +1,7 @@
 //! Difference mark <VersionBadge version="0.6.12" pr="1896" />: `marks/difference.md`.
 
 use crate::prelude::*;
-use gpui_plot::{Anchor, WindowReducer};
+use nsh_plot::{Anchor, WindowReducer};
 
 pub fn examples() -> Vec<Example> {
     vec![
@@ -34,6 +34,7 @@ fn e01() -> Plot {
         .y("Anomaly")
         .positive_fill("red")
         .negative_fill("blue")
+        .tip(true)
         .plot()
         .y(|y| y.grid(true))
 }
@@ -45,6 +46,7 @@ fn e02() -> Plot {
         .positive_fill("red")
         .negative_fill("blue")
         .window(12 * 2, WindowReducer::Mean, Anchor::Middle)
+        .tip(true)
         .plot()
         .y(|y| y.grid(true))
 }
@@ -61,7 +63,7 @@ fn e03() -> Plot {
         .mark(rule_y([0.]))
         .mark(
             // `tip: {format: {x: "%B %-d"}}` has no port.
-            difference_y(data::tsa()).x("Date").y1("2019").y2("2020"),
+            difference_y(data::tsa()).x("Date").y1("2019").y2("2020").tip(true).tip_format("x", "%B %-d"),
         )
 }
 
@@ -90,14 +92,14 @@ fn e04() -> Plot {
         })
         .collect();
     let smooth = |data: &Dataset, field: &str| {
-        gpui_plot::transform::window(data, field, 14, WindowReducer::Mean, Anchor::Middle)
+        nsh_plot::transform::window(data, field, 14, WindowReducer::Mean, Anchor::Middle)
     };
     let smoothed = smooth(&smooth(&grouped, "SJ"), "SF");
     Plot::plot()
         .x(|x| x.tick_format("%b"))
         .y(|y| y.grid(true).label("tmin"))
         .mark(rule_y([32.]))
-        .mark(difference_y(smoothed).x("date").y1("SJ").y2("SF"))
+        .mark(difference_y(smoothed).x("date").y1("SJ").y2("SF").tip(true))
 }
 
 fn e05() -> Plot {

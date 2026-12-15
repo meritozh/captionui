@@ -26,7 +26,7 @@ pub fn examples() -> Vec<Example> {
 
 /// The revenue axis the RIAA charts share, with the docs'
 /// `transform: (d) => d / 1000` (millions to billions).
-fn revenue_axis(y: gpui_plot::ScaleOptions) -> gpui_plot::ScaleOptions {
+fn revenue_axis(y: nsh_plot::ScaleOptions) -> nsh_plot::ScaleOptions {
     y.grid(true)
         .label("Annual revenue (billions, adj.)")
         .transform(|d| d / 1000.)

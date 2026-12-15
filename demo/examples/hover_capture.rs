@@ -1,164 +1,57 @@
-//! Capture a hover screenshot with GPUI's real offscreen renderer, so the
-//! crosshair and tooltip positions can be inspected visually.
+//! Verify Observable Plot pointer / crosshair / tip hit-testing on interactive
+//! examples (`interactions-crosshair-01..04`, `interactions-pointer-01..05`,
+//! `features-interactions-01..02`, `marks-tip-01`, etc.).
 //!
-//! Run with `cargo run -p gpui-plot-demo --example hover_capture`; writes
-//! `demo/snapshots/hover-capture.png`.
+//! ```sh
+//! cargo run -p nsh-plot-demo --example hover_capture
+//! ```
 
-use gpui_kit::base::StyledExt;
-use gpui_kit::component::ActiveTheme;
-use gpui_kit::{
-    AnyWindowHandle, AppContext, Context, IntoElement, ParentElement, Render, Styled,
-    VisualTestAppContext, Window, div, px, size,
-};
-use gpui_plot_demo::examples;
-
-struct Host {
-    build: fn() -> gpui_plot::Plot,
-}
-
-impl Render for Host {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // Replicate the demo gallery's use: a custom tooltip formatter (a table
-        // of every field) and an explicit plot id, both of which previously
-        // bypassed the crosshair and left the box unanchored.
-        let plot = (self.build)()
-            .id("gallery-plot")
-            .tooltip(|row, _window, _cx| {
-                let mut table = div().v_flex().gap_1().text_xs();
-                for name in row.field_names() {
-                    let value = row.value(name);
-                    table = table.child(
-                        div()
-                            .h_flex()
-                            .justify_between()
-                            .gap_4()
-                            .child(div().text_color(gpui_kit::black()).child(name.clone()))
-                            .child(div().child(value.label())),
-                    );
-                }
-                table.into_any_element()
-            });
-        div()
-            .size_full()
-            .bg(cx.theme().colors.background)
-            .child(plot)
-    }
-}
+use nsh_core::prelude::{Size, point, px};
+use nsh_plot::PlotTheme;
+use nsh_plot_demo::examples;
 
 fn main() {
-    // Use the real Mac renderer so the screenshot is accurate.
-    let platform = gpui_kit::platform::current_platform(true);
-    let mut cx = VisualTestAppContext::new(platform);
-    cx.update(gpui_kit::init);
+    let filter = std::env::var("HOVER_EXAMPLE").ok();
+    let theme = PlotTheme::default();
+    let all = examples::examples();
 
-    // `HOVER_PAGE=marks/dot` hovers the docs window itself instead, on that
-    // page, with every chart built: its charts are cached views, so this
-    // checks the hover still draws through them.
-    if let Ok(page) = std::env::var("HOVER_PAGE") {
-        let (section, name) = page.split_once('/').expect("HOVER_PAGE is section/page");
-        let docs = cx.new(|_| {
-            let mut docs = gpui_plot_demo::docs::Docs::new();
-            let index = docs.page_index(section, name).expect("no such page");
-            docs.select(index);
-            docs
-        });
-        let window: AnyWindowHandle = cx
-            .open_offscreen_window(size(px(1000.), px(900.)), {
-                let docs = docs.clone();
-                move |_, _| docs
-            })
-            .expect("open offscreen window")
-            .into();
-        // Tests have no frame loop: deliver frames by hand, so the charts are
-        // built by the docs' own next-frame scheduling and animations run.
-        let frames = |cx: &mut VisualTestAppContext, n: usize| {
-            for _ in 0..n {
-                cx.update_window(window, |_, window, cx| {
-                    window.simulate_next_frame(cx);
-                })
-                .unwrap();
-                cx.advance_clock(std::time::Duration::from_millis(16));
-                cx.run_until_parked();
-            }
-        };
-        frames(&mut cx, 90);
-        assert!(cx.read(|cx| docs.read(cx).is_built()), "charts not built");
-        for (x, y) in [(300., 420.), (360., 440.), (420., 460.), (450., 470.)] {
-            cx.simulate_mouse_move(
-                window,
-                gpui_kit::point(px(x), px(y)),
-                Option::<gpui_kit::MouseButton>::None,
-                Default::default(),
-            );
-            cx.run_until_parked();
-            frames(&mut cx, 30);
+    let mut interactive_count = 0usize;
+    let mut static_count = 0usize;
+    for ex in &all {
+        if let Some(f) = &filter
+            && !ex.id().contains(f.as_str())
+        {
+            continue;
         }
-        match cx.capture_screenshot(window) {
-            Ok(image) => {
-                image.save("demo/snapshots/hover-capture.png").unwrap();
-                println!("saved demo/snapshots/hover-capture.png");
+        let plot = (ex.build)().retained();
+        if plot.has_pointer_marks() {
+            interactive_count += 1;
+            let h = plot.natural_height(640.0).clamp(60.0, 2400.0);
+            let _ = plot.cached_drawing(Size::new(px(640.0), px(h)), &theme, 2.0);
+            let mut matched = 0usize;
+            let mut max_ops = 0usize;
+            for r in 0..8 {
+                for c in 0..10 {
+                    let x = 40.0 + c as f32 * 56.0;
+                    let y = 20.0 + r as f32 * ((h - 40.0).max(10.0) / 8.0);
+                    let m = plot.pointer_hit_test(point(px(x), px(y)));
+                    if !m.is_empty() {
+                        matched += 1;
+                        let ops = plot.paint_pointer_matches(&m, &theme, 2.0).finish().ops.len();
+                        max_ops = max_ops.max(ops);
+                    }
+                }
             }
-            Err(e) => eprintln!("capture_screenshot failed: {e}"),
-        }
-        return;
-    }
-
-    // A stacked bar chart: the pointer should pick a bar anywhere inside its
-    // body, not just at its top where the anchor point sits. `HOVER_EXAMPLE`
-    // picks another example by id.
-    let id = std::env::var("HOVER_EXAMPLE").unwrap_or_else(|_| "transforms-stack-02".into());
-    let example = examples::examples()
-        .into_iter()
-        .find(|e| e.id() == id)
-        .unwrap_or_else(|| panic!("no example {id}"));
-    let build = example.build;
-
-    let window: AnyWindowHandle = cx
-        .open_offscreen_window(size(px(760.), px(520.)), |_, cx| cx.new(|_| Host { build }))
-        .expect("open offscreen window")
-        .into();
-
-    // Sweep the pointer across a few bars at *mid-height*, so the pointer lands
-    // inside a bar's body rather than on its top anchor — the case that used to
-    // miss. Captures whether a bar is picked from its body.
-    for (x, y) in [
-        (180., 300.),
-        (260., 340.),
-        (340., 360.),
-        (420., 310.),
-        (500., 350.),
-        (600., 290.),
-    ] {
-        cx.simulate_mouse_move(
-            window,
-            gpui_kit::point(px(x), px(y)),
-            Option::<gpui_kit::MouseButton>::None,
-            Default::default(),
-        );
-        cx.run_until_parked();
-        cx.advance_clock(std::time::Duration::from_millis(400));
-        cx.run_until_parked();
-    }
-    // Rest the pointer inside a bar's body so the tooltip shows that bar.
-    cx.simulate_mouse_move(
-        window,
-        gpui_kit::point(px(400.), px(340.)),
-        Option::<gpui_kit::MouseButton>::None,
-        Default::default(),
-    );
-    cx.run_until_parked();
-    cx.advance_clock(std::time::Duration::from_millis(600));
-    cx.run_until_parked();
-
-    match cx.capture_screenshot(window) {
-        Ok(image) => {
-            image.save("demo/snapshots/hover-capture.png").unwrap();
             println!(
-                "saved demo/snapshots/hover-capture.png ({}x{})",
-                image.width(),
-                image.height()
+                "  interactive {:28} h={:4.0} hits={:2}/80 overlay_ops={}",
+                ex.id(),
+                h,
+                matched,
+                max_ops
             );
+        } else {
+            static_count += 1;
         }
-        Err(e) => eprintln!("capture_screenshot failed: {e}"),
     }
+    println!("total: {interactive_count} interactive, {static_count} static");
 }

@@ -1,7 +1,6 @@
 //! Interactions: `features/interactions.md`.
 
 use crate::prelude::*;
-use gpui_plot::Interaction;
 
 pub fn examples() -> Vec<Example> {
     vec![
@@ -10,26 +9,26 @@ pub fn examples() -> Vec<Example> {
     ]
 }
 
-/// `tip: true` with extra `channels: {name, sport}`: the plot's tooltip is
-/// on by default; the extra channels have no counterpart, so the tip shows
-/// the mark's own channels and the name as its title.
+/// `Plot.dot(olympians, {x: "weight", y: "height", stroke: "sex", channels: {name, sport}, tip: true}).plot()`
 fn e01() -> Plot {
     dot(data::olympians())
         .x("weight")
         .y("height")
         .stroke("sex")
-        .tip_title("name")
+        .channel("name", "name")
+        .channel("sport", "sport")
+        .tip(true)
         .plot()
 }
 
-/// `Plot.crosshair(olympians, {x: "weight", y: "height"})`: the plot's
-/// pointer layer with its crosshair and no highlight.
+/// `Plot.plot({marks: [Plot.dot(olympians, ...), Plot.crosshair(olympians, {x: "weight", y: "height"})]})`
 fn e02() -> Plot {
     Plot::plot()
-        .interaction(Interaction {
-            enabled: true,
-            crosshair: true,
-            highlight: false,
-        })
-        .mark(dot(data::olympians()).x("weight").y("height").stroke("sex"))
+        .mark(
+            dot(data::olympians())
+                .x("weight")
+                .y("height")
+                .stroke("sex"),
+        )
+        .mark(crosshair(data::olympians()).x("weight").y("height"))
 }

@@ -95,4 +95,10 @@ fn e06() -> Plot {
                 .fill("red")
                 .stroke("var(--vp-c-bg-alt)"),
         )
+        .mark(
+            tip(data::states())
+                .centroid()
+                .tip_title("name")
+                .pointer(),
+        )
 }

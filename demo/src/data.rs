@@ -8,7 +8,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use gpui_plot::{Dataset, Table, Value, io};
+use nsh_plot::{Dataset, Table, Value, io};
 
 /// The text of a file in `demo/data/`.
 pub fn text(file: &str) -> String {
@@ -224,37 +224,37 @@ pub fn normal_samples(n: usize, field: &str, seed: u64) -> Dataset {
 }
 
 thread_local! {
-    static TOPOLOGIES: RefCell<HashMap<&'static str, std::rc::Rc<gpui_plot::Topology>>> = RefCell::new(HashMap::new());
+    static TOPOLOGIES: RefCell<HashMap<&'static str, std::rc::Rc<nsh_plot::Topology>>> = RefCell::new(HashMap::new());
 }
 
 /// A TopoJSON file in `demo/data/`, decoded once per thread.
-pub fn topology(file: &'static str) -> std::rc::Rc<gpui_plot::Topology> {
+pub fn topology(file: &'static str) -> std::rc::Rc<nsh_plot::Topology> {
     if let Some(t) = TOPOLOGIES.with(|cache| cache.borrow().get(file).cloned()) {
         return t;
     }
-    let t = std::rc::Rc::new(gpui_plot::Topology::parse(&json(file)).expect("a TopoJSON topology"));
+    let t = std::rc::Rc::new(nsh_plot::Topology::parse(&json(file)).expect("a TopoJSON topology"));
     TOPOLOGIES.with(|cache| cache.borrow_mut().insert(file, t.clone()));
     t
 }
 
 /// The docs' `us`: us-counties-10m.json.
-pub fn us() -> std::rc::Rc<gpui_plot::Topology> {
+pub fn us() -> std::rc::Rc<nsh_plot::Topology> {
     topology("us-counties-10m.json")
 }
 
 /// The docs' `world`: countries-110m.json.
-pub fn world() -> std::rc::Rc<gpui_plot::Topology> {
+pub fn world() -> std::rc::Rc<nsh_plot::Topology> {
     topology("countries-110m.json")
 }
 
 /// `topojson.mesh(us, us.objects.states, (a, b) => a !== b)`: the borders
 /// between states.
-pub fn statemesh() -> gpui_plot::Geometry {
+pub fn statemesh() -> nsh_plot::Geometry {
     us().mesh("states", Some(&|a, b| a != b))
 }
 
 /// `topojson.mesh(us, us.objects.nation)`, the nation's outline.
-pub fn nation() -> gpui_plot::Geometry {
+pub fn nation() -> nsh_plot::Geometry {
     us().mesh("nation", None)
 }
 
@@ -297,10 +297,10 @@ pub fn states() -> Dataset {
 }
 
 /// `topojson.feature(world, world.objects.land)`.
-pub fn land() -> gpui_plot::Geometry {
+pub fn land() -> nsh_plot::Geometry {
     world()
         .feature_geometry("land")
-        .unwrap_or(gpui_plot::Geometry::Collection(Vec::new()))
+        .unwrap_or(nsh_plot::Geometry::Collection(Vec::new()))
 }
 
 /// `topojson.feature(world, world.objects.countries).features`.
@@ -368,8 +368,8 @@ pub fn counties_election() -> Dataset {
 /// bounds are the extent of the county's vertices, which is d3's answer for
 /// shapes this small that do not cross the antimeridian.
 pub fn countyboxes() -> Dataset {
-    fn extend(geometry: &gpui_plot::Geometry, b: &mut [f64; 4]) {
-        use gpui_plot::Geometry::*;
+    fn extend(geometry: &nsh_plot::Geometry, b: &mut [f64; 4]) {
+        use nsh_plot::Geometry::*;
         let mut point = |[x, y]: [f64; 2]| {
             *b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
         };
@@ -410,7 +410,7 @@ pub fn walmart_points() -> Dataset {
     cached("walmart_points", || {
         Dataset::new(walmarts().rows().iter().filter_map(|row| {
             let point =
-                gpui_plot::Geometry::Point([row.number("longitude")?, row.number("latitude")?]);
+                nsh_plot::Geometry::Point([row.number("longitude")?, row.number("latitude")?]);
             Some(
                 Table::empty()
                     .with("geometry", point.into_value())

@@ -106,7 +106,7 @@ fn e03() -> Plot {
     };
     Plot::plot()
         .projection("equal-earth")
-        .mark(geo(gpui_plot::geo::sphere()))
+        .mark(geo(nsh_plot::geo::sphere()))
         .mark(geo(data::land()).fill("currentColor").fill_opacity(0.3))
         .mark(xy(link(Dataset::length(1))
             .curve(Curve::Linear)
@@ -119,7 +119,7 @@ fn e03() -> Plot {
 
 fn e04() -> Plot {
     let ks = || Dataset::values_of([0.6, 0.7, 0.8, 0.9, 1.]);
-    let k = |d: &Table| d.num(gpui_plot::table::VALUE);
+    let k = |d: &Table| d.num(nsh_plot::table::VALUE);
     Plot::plot()
         .aspect_ratio(1.)
         .margin_right(40.)

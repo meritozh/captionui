@@ -1,7 +1,7 @@
 //! Image mark <VersionBadge version="0.3.0" />: `marks/image.md`.
 
 use crate::prelude::*;
-use gpui_plot::{Dodge, DodgeAnchor};
+use nsh_plot::{Dodge, DodgeAnchor};
 
 pub fn examples() -> Vec<Example> {
     vec![
@@ -30,7 +30,7 @@ const PORTRAIT: [u32; 2] = [30, 40];
 fn portrait(mark: ImageMark) -> ImageMark {
     let [w, h] = PORTRAIT;
     let pixels = (0..w * h).flat_map(|_| [0xa0, 0xa0, 0xa0, 0xff]).collect();
-    mark.image(gpui_plot::image_from_rgba(w, h, pixels))
+    mark.image(nsh_plot::image_from_rgba(w, h, pixels))
 }
 
 /// A column of the favorability table as a number.

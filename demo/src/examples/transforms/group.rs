@@ -1,7 +1,7 @@
 //! Group transform: `transforms/group.md`.
 
 use crate::prelude::*;
-use gpui_plot::ScaleOptions;
+use nsh_plot::ScaleOptions;
 
 pub fn examples() -> Vec<Example> {
     vec![

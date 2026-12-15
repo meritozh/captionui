@@ -1,7 +1,7 @@
 //! Curves: `features/curves.md`.
 
 use crate::prelude::*;
-use gpui_plot::table::VALUE;
+use nsh_plot::table::VALUE;
 
 pub fn examples() -> Vec<Example> {
     vec![example("features", "curves", 1, e01)]

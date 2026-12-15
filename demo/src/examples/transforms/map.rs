@@ -5,7 +5,7 @@
 //! which is what Plot's `lineY` with an `x` draws.
 
 use crate::prelude::*;
-use gpui_plot::{Anchor, Mapper, WindowReducer};
+use nsh_plot::{Anchor, Mapper, WindowReducer};
 
 pub fn examples() -> Vec<Example> {
     vec![

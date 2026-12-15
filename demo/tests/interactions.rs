@@ -1,95 +1,106 @@
-//! Headless interaction tests: render every gallery plot and sweep the pointer
-//! across it, confirming the interaction rendering paths — hover, tooltip_state,
-//! tooltip and the hover-bearing paint — run without erroring.
+//! Headless interaction, Observable Plot parity, and gallery UI tests:
 //!
-//! The snapshot renderer draws the settled chart; this also moves the pointer
-//! across it, so the crosshair, highlighted dots and tooltip overlay (which
-//! only draw while hovering) are exercised.
+//! 1. Verifies all 451 ported examples record non-empty NSH Canvas drawings.
+//! 2. Verifies exact Observable Plot interactive parity:
+//!    - Static charts have `interactive() == false` (no unwanted crosshair/tooltip).
+//!    - Interactive charts (`crosshair*`, `pointer*`, `tip: true`) produce
+//!      non-empty pointer matches and non-empty overlay drawings when swept.
+//! 3. Verifies the NSH gallery sidebar & headings contain zero raw MDX tags
+//!    (`<VersionBadge .../>`) or markdown anchors (`{#...}`).
 
-use gpui_kit::{IntoElement, ParentElement, Render, Styled, TestAppContext, div, px};
-use gpui_plot_demo::examples;
-
-/// A window holding one plot, sized like the gallery, kept across frames as
-/// the docs window keeps it.
-struct Host {
-    plot: gpui_plot::RetainedPlot,
-}
-
-impl Render for Host {
-    fn render(
-        &mut self,
-        _window: &mut gpui_kit::Window,
-        _cx: &mut gpui_kit::Context<Self>,
-    ) -> impl IntoElement {
-        div().size_full().child(self.plot.clone())
-    }
-}
-
-/// Build a headless test context on a thread-safe platform, so the sweep can
-/// run from a `#[test]` thread (the native Mac renderer insists on main).
-fn context() -> TestAppContext {
-    let dispatcher = gpui_kit::TestDispatcher::new(0);
-    TestAppContext::build(dispatcher, Some("interactions"))
-}
+use nsh_core::prelude::{Size, point, px};
+use nsh_plot::PlotTheme;
+use nsh_plot_demo::examples;
 
 #[test]
-fn sweeping_the_pointer_across_every_example_does_not_error() {
-    let mut cx = context();
-    let examples = examples::examples();
+fn sweeping_every_example_matches_observable_plot_interactivity() {
+    let all = examples::examples();
+    let theme = PlotTheme::default();
     let mut failures = Vec::new();
+    let mut interactive_total = 0usize;
+    let mut static_total = 0usize;
 
-    // gpui-kit's init installs the Theme global the plots read; replicate what
-    // its own tests do so a raw TestAppContext has a theme.
-    cx.update(gpui_kit::init);
+    for example in &all {
+        let id = example.id();
+        let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let plot = (example.build)().retained();
+            let height = plot.natural_height(640.0).clamp(60.0, 2400.0);
+            let drawing = plot.cached_drawing(Size::new(px(640.0), px(height)), &theme, 2.0);
+            assert!(
+                !drawing.ops.is_empty(),
+                "{id}: recorded zero static canvas operations"
+            );
 
-    // `SWEEP_FILTER=a,b` limits the sweep to examples whose id contains one;
-    // `SWEEP_SKIP=a,b` leaves out those whose id contains one.
-    let filter = std::env::var("SWEEP_FILTER").ok();
-    let skip = std::env::var("SWEEP_SKIP").ok();
-    for example in &examples {
-        if let Some(filter) = &filter
-            && !filter.split(',').any(|f| example.id().contains(f))
-        {
-            continue;
-        }
-        if let Some(skip) = &skip
-            && skip.split(',').any(|f| example.id().contains(f))
-        {
-            continue;
-        }
-        if std::env::var("SWEEP_TRACE").is_ok() {
-            eprintln!("sweep {}", example.id());
-        }
-        // Open a window holding just this example's plot.
-        let plot = (example.build)().retained();
-        let (_, window) = cx.add_window_view(|_, _| Host { plot });
-
-        // Sweep the pointer across the plot in a grid. Each move re-resolves a
-        // hover; crossing a datum draws the crosshair, highlighted dots and
-        // tooltip overlay.
-        for row in 0..12 {
-            for col in 0..16 {
-                let x = 40. + col as f32 * 45.;
-                let y = 40. + row as f32 * 38.;
-                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    window.simulate_mouse_move(
-                        gpui_kit::point(px(x), px(y)),
-                        Option::<gpui_kit::MouseButton>::None,
-                        Default::default(),
-                    );
-                    window.run_until_parked();
-                }));
-                if result.is_err() {
-                    failures.push(format!("{}: panicked at ({x:.0},{y:.0})", example.id()));
-                    break;
+            if plot.has_pointer_marks() {
+                let mut any_match = false;
+                for row in 0..12 {
+                    for col in 0..16 {
+                        let x = 20.0 + col as f32 * (600.0 / 16.0);
+                        let y = 16.0 + row as f32 * ((height - 32.0).max(12.0) / 12.0);
+                        let matches = plot.pointer_hit_test(point(px(x), px(y)));
+                        if !matches.is_empty() {
+                            any_match = true;
+                            let overlay = plot.paint_pointer_matches(&matches, &theme, 2.0).finish();
+                            assert!(
+                                !overlay.ops.is_empty(),
+                                "{id}: matched pointer mark produced zero overlay ops"
+                            );
+                        }
+                    }
                 }
+                assert!(any_match, "{id}: interactive plot had zero pointer matches");
+                true
+            } else {
+                // Static Observable Plot charts must NOT enable unwanted crosshair/tooltip.
+                assert!(
+                    !plot.interactive(),
+                    "{id}: static chart unexpectedly enabled interaction"
+                );
+                false
             }
+        }));
+        match res {
+            Ok(true) => interactive_total += 1,
+            Ok(false) => static_total += 1,
+            Err(_) => failures.push(id.to_string()),
         }
     }
 
     assert!(
         failures.is_empty(),
-        "interaction sweep failed: {failures:?}"
+        "parity sweep failed on {} example(s): {failures:?}",
+        failures.len()
     );
-    let _ = examples;
+    assert_eq!(interactive_total, 25, "expected all 25 interactive Observable Plot docs examples");
+    assert_eq!(static_total, all.len() - 25);
+}
+
+#[test]
+fn headless_nsh_app_mounts_clean_sidebar_without_raw_version_badges() {
+    let config = nsh_engine::EngineConfig::new(
+        nsh_plot_demo::app_root().expect("app_root should initialize"),
+    );
+    let mut app = nsh_testing::Headless::start(config).expect("headless NSH engine should start");
+    app.wait_for("nsh-plot")
+        .expect("gallery sidebar header should mount");
+    app.wait_for("Legends")
+        .expect("cleaned Legends sidebar item should mount");
+    let rendered = app.screen().texts().join("\n");
+    assert!(
+        !rendered.contains("<VersionBadge"),
+        "raw VersionBadge tag leaked into UI:\n{rendered}"
+    );
+    assert!(
+        !rendered.contains("{#"),
+        "raw markdown anchor leaked into UI:\n{rendered}"
+    );
+    // Marks starts collapsed; pressing the Marks header expands it, pressing again collapses it.
+    assert!(
+        !rendered.contains("Bar mark"),
+        "Marks section should start collapsed"
+    );
+    app.press("Marks").expect("press Marks section header to expand");
+    app.wait_for("Bar mark").expect("Bar mark should appear after expanding Marks");
+    app.press("Marks").expect("press Marks section header to collapse");
+    app.wait_for_gone("Bar mark", nsh_testing::WAIT).expect("Bar mark should hide after collapsing Marks");
 }

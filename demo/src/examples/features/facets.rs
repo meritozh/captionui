@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::prelude::*;
-use gpui_plot::table::VALUE;
+use nsh_plot::table::VALUE;
 
 pub fn examples() -> Vec<Example> {
     vec![

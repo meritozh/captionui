@@ -1,14 +1,10 @@
-//! Crosshair mark <VersionBadge version="0.6.7" />: `interactions/crosshair.md`.
+//! Crosshair mark: `interactions/crosshair.md`.
 //!
-//! There is no crosshair mark: the plot's built-in hover layer
-//! ([`gpui_plot::Interaction`], on by default) draws a crosshair at the
-//! datum nearest the pointer, so each `Plot.crosshair` maps onto it.
-//!
-//! `Plot.lineY` with an explicit `x` is ported as `line`: the library's
-//! `line_y` ignores the `x` channel and spreads points by index.
+//! Each example uses Observable Plot's first-class `crosshair` / `crosshair_x`
+//! mark: horizontal/vertical rules plus x/y value labels drawn directly atop
+//! the axes with a 5px background halo.
 
 use crate::prelude::*;
-use gpui_plot::Interaction;
 
 pub fn examples() -> Vec<Example> {
     vec![
@@ -19,15 +15,6 @@ pub fn examples() -> Vec<Example> {
     ]
 }
 
-/// The built-in crosshair, Plot's `Plot.crosshair(…)`.
-fn crosshair() -> Interaction {
-    Interaction {
-        enabled: true,
-        crosshair: true,
-        highlight: true,
-    }
-}
-
 fn e01() -> Plot {
     Plot::plot()
         .mark(
@@ -36,22 +23,23 @@ fn e01() -> Plot {
                 .y("culmen_depth_mm")
                 .stroke("sex"),
         )
-        // Plot.crosshair(penguins, {x: "culmen_length_mm", y: "culmen_depth_mm"})
-        .interaction(crosshair())
+        .mark(
+            crosshair(data::penguins())
+                .x("culmen_length_mm")
+                .y("culmen_depth_mm"),
+        )
 }
 
 fn e02() -> Plot {
     Plot::plot()
         .mark(line(data::aapl()).x("Date").y("Close"))
-        // Plot.crosshairX(aapl, {x: "Date", y: "Close"})
-        .interaction(crosshair())
+        .mark(crosshair_x(data::aapl()).x("Date").y("Close"))
 }
 
 fn e03() -> Plot {
     Plot::plot()
         .mark(tick_x(data::penguins()).x("body_mass_g"))
-        // Plot.crosshairX(penguins, {x: "body_mass_g"})
-        .interaction(crosshair())
+        .mark(crosshair_x(data::penguins()).x("body_mass_g"))
 }
 
 fn e04() -> Plot {
@@ -62,8 +50,11 @@ fn e04() -> Plot {
                 .y("culmen_depth_mm")
                 .stroke("sex"),
         )
-        // Plot.crosshair(penguins, {x: "culmen_length_mm", y:
-        // "culmen_depth_mm", color: "sex", opacity: 0.5}): the built-in
-        // crosshair takes no color or opacity.
-        .interaction(crosshair())
+        .mark(
+            crosshair(data::penguins())
+                .x("culmen_length_mm")
+                .y("culmen_depth_mm")
+                .color("sex")
+                .opacity(0.5),
+        )
 }

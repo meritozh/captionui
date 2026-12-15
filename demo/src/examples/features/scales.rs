@@ -3,8 +3,8 @@
 use chrono::NaiveDate;
 
 use crate::prelude::*;
-use gpui_plot::schemes;
-use gpui_plot::{Anchor, NumberChannel, WindowReducer};
+use nsh_plot::schemes;
+use nsh_plot::{Anchor, NumberChannel, WindowReducer};
 
 pub fn examples() -> Vec<Example> {
     let builds: [fn() -> Plot; 36] = [
@@ -213,7 +213,7 @@ fn ramp(plot: Plot) -> Plot {
     plot.no_axes().padding(0.).mark(
         cell(range(40))
             .x(Channel::identity())
-            .fill(ColorChannel::value(|d| d.value(gpui_plot::table::VALUE)))
+            .fill(ColorChannel::value(|d| d.value(nsh_plot::table::VALUE)))
             .inset(-0.5),
     )
 }
@@ -254,7 +254,7 @@ fn e26() -> Plot {
         .mark(
             cell(letters())
                 .x(Channel::identity())
-                .fill(ColorChannel::value(|d| d.value(gpui_plot::table::VALUE))),
+                .fill(ColorChannel::value(|d| d.value(nsh_plot::table::VALUE))),
         )
 }
 
@@ -264,7 +264,7 @@ fn e27() -> Plot {
     Plot::plot().r(|r| r.range([0., radius])).mark(
         dot(Dataset::values_of((1..11).map(|i| i as f64)))
             .x(Channel::identity())
-            .r(NumberChannel::scaled(|d| d.num(gpui_plot::table::VALUE)))
+            .r(NumberChannel::scaled(|d| d.num(nsh_plot::table::VALUE)))
             .fill("currentColor"),
     )
 }

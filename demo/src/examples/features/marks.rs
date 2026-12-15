@@ -1,7 +1,7 @@
 //! Marks: `features/marks.md`.
 
 use crate::prelude::*;
-use gpui_plot::css;
+use nsh_plot::css;
 
 pub fn examples() -> Vec<Example> {
     let builds: [fn() -> Plot; 24] = [
@@ -230,7 +230,7 @@ fn e23() -> Plot {
             if d.num("year") as i64 & 1 == 1 {
                 red
             } else {
-                gpui_kit::Hsla::black()
+                nsh_plot::Hsla::black()
             }
         })
         .plot()

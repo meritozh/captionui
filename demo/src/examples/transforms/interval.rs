@@ -19,7 +19,7 @@ fn last_40() -> Dataset {
 
 /// The docs' `y: {transform: (d) => d / 1e6, label: …}`: the volume in
 /// millions.
-fn millions(y: gpui_plot::ScaleOptions) -> gpui_plot::ScaleOptions {
+fn millions(y: nsh_plot::ScaleOptions) -> nsh_plot::ScaleOptions {
     y.transform(|d| d / 1e6)
         .label("Daily trade volume (millions)")
 }

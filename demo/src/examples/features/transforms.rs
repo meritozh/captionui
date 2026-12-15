@@ -1,7 +1,7 @@
 //! Transforms: `features/transforms.md`.
 
 use crate::prelude::*;
-use gpui_plot::transform::BinEdges;
+use nsh_plot::transform::BinEdges;
 
 pub fn examples() -> Vec<Example> {
     vec![

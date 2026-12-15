@@ -1,7 +1,7 @@
 //! Line mark: `marks/line.md`.
 
 use crate::prelude::*;
-use gpui_plot::transform::{Anchor, WindowReducer};
+use nsh_plot::transform::{Anchor, WindowReducer};
 
 pub fn examples() -> Vec<Example> {
     vec![
@@ -48,7 +48,7 @@ fn stocks() -> Dataset {
 /// The docs' `beagle`: `[lon, lat]` rows read with `d3.csvParseRows`, plus
 /// each row's index for `(d, i) => i`.
 fn beagle() -> Dataset {
-    let rows = gpui_plot::io::rows(&data::text("beagle.csv"), b',');
+    let rows = nsh_plot::io::rows(&data::text("beagle.csv"), b',');
     Dataset::new(rows.into_iter().enumerate().filter_map(|(i, row)| {
         let lon = row.first()?.parse::<f64>().ok()?;
         let lat = row.get(1)?.parse::<f64>().ok()?;

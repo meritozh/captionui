@@ -1,7 +1,7 @@
 //! Sort transform: `transforms/sort.md`.
 
 use crate::prelude::*;
-use gpui_plot::{Dodge, DodgeAnchor};
+use nsh_plot::{Dodge, DodgeAnchor};
 
 pub fn examples() -> Vec<Example> {
     vec![

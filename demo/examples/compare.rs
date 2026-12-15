@@ -2,7 +2,7 @@
 //! a coarse grayscale "ink" grid at a shared aspect, and the score is the
 //! fraction of cells whose ink agrees. Writes a ranked report.
 //!
-//! `REFERENCE_DIR=/tmp/plot-scripts/ref cargo run -p gpui-plot-demo --example compare`
+//! `REFERENCE_DIR=/tmp/plot-scripts/ref cargo run -p nsh-plot-demo --example compare`
 
 use std::path::PathBuf;
 

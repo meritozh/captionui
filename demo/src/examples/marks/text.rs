@@ -133,7 +133,7 @@ fn e04() -> Plot {
                 .x(Value::Number(0.))
                 .y(Channel::identity())
                 .text(|d: &Table| {
-                    let y = d.num(gpui_plot::table::VALUE) as i64;
+                    let y = d.num(nsh_plot::table::VALUE) as i64;
                     let hour = if y % 12 == 0 { 12 } else { y % 12 };
                     Value::text(format!("{hour}{}", if y % 24 >= 12 { "p" } else { "a" }))
                 }),
@@ -200,7 +200,7 @@ fn e07() -> Plot {
     // Each paragraph with its number, `(d, i) => 1 + i`.
     let paragraphs = Dataset::new(MOBY_DICK.iter().enumerate().map(|(i, p)| {
         Table::empty()
-            .with(gpui_plot::table::VALUE, *p)
+            .with(nsh_plot::table::VALUE, *p)
             .with("i", i as f64)
     }));
     Plot::plot()

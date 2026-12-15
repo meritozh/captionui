@@ -9,3 +9,4 @@
 
 # Agent worktrees.
 /.claude/
+.nsh/

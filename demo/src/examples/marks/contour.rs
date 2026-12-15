@@ -44,7 +44,7 @@ fn grid() -> Dataset {
             .enumerate()
             .map(|(i, value)| {
                 Table::empty()
-                    .with(gpui_plot::table::VALUE, value)
+                    .with(nsh_plot::table::VALUE, value)
                     .with("index", i as f64)
             }),
     )
@@ -236,7 +236,7 @@ fn e08() -> Plot {
                 .stroke_width(0.5)
                 .clip_sphere(),
         )
-        .mark(geo(gpui_plot::geo::sphere()).stroke("black"))
+        .mark(geo(nsh_plot::geo::sphere()).stroke("black"))
 }
 
 /// ```js

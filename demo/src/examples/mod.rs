@@ -7,8 +7,8 @@
 
 use std::sync::OnceLock;
 
-use gpui_plot::Plot;
-use gpui_plot::prelude::*;
+use nsh_plot::Plot;
+use nsh_plot::prelude::*;
 
 pub mod features;
 pub mod interactions;
@@ -103,7 +103,7 @@ pub fn docs() -> &'static [Doc] {
 /// d3.geoAlbers' `center([-0.6, 38.7])`, so without a domain the lower 48
 /// project above the frame and nothing shows. Fitting it to the lower 48
 /// states frames the map where d3's default scale and translate put it.
-pub fn albers() -> gpui_plot::GeoProjection {
+pub fn albers() -> nsh_plot::GeoProjection {
     let lower48 = crate::data::states()
         .rows()
         .iter()
@@ -116,9 +116,9 @@ pub fn albers() -> gpui_plot::GeoProjection {
         })
         .filter_map(|state| state.value("geometry").as_geo().cloned())
         .collect();
-    gpui_plot::GeoProjection::named("albers")
+    nsh_plot::GeoProjection::named("albers")
         .expect("the albers projection")
-        .domain(gpui_plot::Geometry::Collection(lower48))
+        .domain(nsh_plot::Geometry::Collection(lower48))
 }
 
 /// Gap: the voronoi and hexbin marks ignore the plot's `projection`
@@ -128,10 +128,10 @@ pub fn albers() -> gpui_plot::GeoProjection {
 /// scales to the projection's frame so a unit is a pixel both ways: what
 /// Plot's projection does before those marks see the points.
 pub fn pre_projected(
-    data: gpui_plot::Dataset,
-    projection: &gpui_plot::GeoProjection,
-    lonlat: impl Fn(&gpui_plot::Table) -> Option<[f64; 2]>,
-) -> (gpui_plot::Dataset, gpui_plot::Plot) {
+    data: nsh_plot::Dataset,
+    projection: &nsh_plot::GeoProjection,
+    lonlat: impl Fn(&nsh_plot::Table) -> Option<[f64; 2]>,
+) -> (nsh_plot::Dataset, nsh_plot::Plot) {
     let (rows, frame) = pre_projected_rows(data, projection, lonlat);
     (rows, pre_projected_plot(frame))
 }
@@ -139,10 +139,10 @@ pub fn pre_projected(
 /// [`pre_projected`]'s records, with the projection's frame the plot pins
 /// its scales to.
 pub fn pre_projected_rows(
-    data: gpui_plot::Dataset,
-    projection: &gpui_plot::GeoProjection,
-    lonlat: impl Fn(&gpui_plot::Table) -> Option<[f64; 2]>,
-) -> (gpui_plot::Dataset, [[f64; 2]; 2]) {
+    data: nsh_plot::Dataset,
+    projection: &nsh_plot::GeoProjection,
+    lonlat: impl Fn(&nsh_plot::Table) -> Option<[f64; 2]>,
+) -> (nsh_plot::Dataset, [[f64; 2]; 2]) {
     let fitted = projection.fit(1000., 1000.);
     let [[x0, y0], [x1, y1]] = projection
         .domain
@@ -154,17 +154,17 @@ pub fn pre_projected_rows(
         let [x, y] = fitted.project(lon, lat)?;
         Some(
             row.clone()
-                .with("x", gpui_plot::Value::Number(x))
-                .with("y", gpui_plot::Value::Number(y)),
+                .with("x", nsh_plot::Value::Number(x))
+                .with("y", nsh_plot::Value::Number(y)),
         )
     });
-    (gpui_plot::Dataset::new(rows), [[x0, y0], [x1, y1]])
+    (nsh_plot::Dataset::new(rows), [[x0, y0], [x1, y1]])
 }
 
 /// [`pre_projected`]'s plot: linear x and y pinned to the projection's
 /// frame, a pixel a unit both ways.
-pub fn pre_projected_plot([[x0, y0], [x1, y1]]: [[f64; 2]; 2]) -> gpui_plot::Plot {
-    gpui_plot::Plot::plot()
+pub fn pre_projected_plot([[x0, y0], [x1, y1]]: [[f64; 2]; 2]) -> nsh_plot::Plot {
+    nsh_plot::Plot::plot()
         .no_axes()
         .margin(0.)
         .aspect_ratio(1.)
@@ -177,9 +177,9 @@ pub fn pre_projected_plot([[x0, y0], [x1, y1]]: [[f64; 2]; 2]) -> gpui_plot::Plo
 /// [`pre_projected`], as a `line` mark (one series per path), so a map can
 /// sit under pre-projected points.
 pub fn pre_projected_lines(
-    geometry: &gpui_plot::Geometry,
-    projection: &gpui_plot::GeoProjection,
-) -> gpui_plot::mark::LineMark {
+    geometry: &nsh_plot::Geometry,
+    projection: &nsh_plot::GeoProjection,
+) -> nsh_plot::mark::LineMark {
     let fitted = projection.fit(1000., 1000.);
     let rows = fitted
         .paths(geometry)
@@ -187,13 +187,13 @@ pub fn pre_projected_lines(
         .enumerate()
         .flat_map(|(i, (path, _))| {
             path.into_iter().map(move |[x, y]| {
-                gpui_plot::Table::empty()
-                    .with("x", gpui_plot::Value::Number(x))
-                    .with("y", gpui_plot::Value::Number(y))
-                    .with("path", gpui_plot::Value::Number(i as f64))
+                nsh_plot::Table::empty()
+                    .with("x", nsh_plot::Value::Number(x))
+                    .with("y", nsh_plot::Value::Number(y))
+                    .with("path", nsh_plot::Value::Number(i as f64))
             })
         });
-    gpui_plot::marks::line(gpui_plot::Dataset::new(rows))
+    nsh_plot::marks::line(nsh_plot::Dataset::new(rows))
         .x("x")
         .y("y")
         .z("path")
@@ -201,8 +201,8 @@ pub fn pre_projected_lines(
 }
 
 /// A record's geometry's spherical centroid, Plot's `geoCentroid`.
-pub fn geo_centroid(row: &gpui_plot::Table) -> Option<[f64; 2]> {
-    gpui_plot::geo::centroid(row.value("geometry").as_geo()?)
+pub fn geo_centroid(row: &nsh_plot::Table) -> Option<[f64; 2]> {
+    nsh_plot::geo::centroid(row.value("geometry").as_geo()?)
 }
 
 /// Every ported example, in the docs' order.

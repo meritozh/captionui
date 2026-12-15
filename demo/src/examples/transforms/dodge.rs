@@ -4,7 +4,7 @@
 //! `dot` with `dodgeY` is a `dotX` here and `dodgeX` a `dotY`.
 
 use crate::prelude::*;
-use gpui_plot::{Dodge, DodgeAnchor};
+use nsh_plot::{Dodge, DodgeAnchor};
 
 pub fn examples() -> Vec<Example> {
     vec![

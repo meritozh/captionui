@@ -1,8 +1,8 @@
 //! Projections: `features/projections.md`.
 
 use crate::prelude::*;
-use gpui_plot::GeoProjection;
-use gpui_plot::geo;
+use nsh_plot::GeoProjection;
+use nsh_plot::geo;
 
 pub fn examples() -> Vec<Example> {
     vec![
@@ -141,7 +141,7 @@ fn e06() -> Plot {
             (x0, y0, x1, y1) = (x0.min(a), y0.min(b), x1.max(c), y1.max(d));
         }
     }
-    let view = gpui_plot::Projection::Equirectangular(gpui_plot::Equirectangular {
+    let view = nsh_plot::Projection::Equirectangular(nsh_plot::Equirectangular {
         west: x0,
         east: x1,
         north: y0,

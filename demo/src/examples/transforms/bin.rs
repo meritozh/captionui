@@ -194,7 +194,7 @@ fn group_sports_by_median_weight() -> Vec<Value> {
     // d3.groupSort breaks ties by the key, ascending.
     keyed.sort_by(|a, b| {
         a.0.total_cmp(&b.0)
-            .then_with(|| a.1.as_text().cmp(&b.1.as_text()))
+            .then_with(|| a.1.as_text().map(|s| s.as_str()).cmp(&b.1.as_text().map(|s| s.as_str())))
     });
     keyed.into_iter().map(|(_, sport)| sport).collect()
 }

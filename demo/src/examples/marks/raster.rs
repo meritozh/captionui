@@ -40,7 +40,7 @@ fn grid() -> Dataset {
             .enumerate()
             .map(|(i, value)| {
                 Table::empty()
-                    .with(gpui_plot::table::VALUE, value)
+                    .with(nsh_plot::table::VALUE, value)
                     .with("index", i as f64)
             }),
     )
@@ -59,7 +59,7 @@ fn grid_text() -> TextMark {
 fn vapor() -> Dataset {
     data::cached("raster vapor", || {
         Dataset::values_of(
-            gpui_plot::io::rows(
+            nsh_plot::io::rows(
                 &data::text("MYDAL2_M_SKY_WV_2022-11-01_rgb_360x180.csv"),
                 b',',
             )
@@ -305,5 +305,5 @@ fn e13() -> Plot {
                 .interpolate("barycentric")
                 .clip_sphere(),
         )
-        .mark(geo(gpui_plot::geo::sphere()).stroke("black"))
+        .mark(geo(nsh_plot::geo::sphere()).stroke("black"))
 }

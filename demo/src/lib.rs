@@ -1,23 +1,31 @@
-//! Observable Plot's documentation examples, ported: the datasets, and one
-//! chart per example organized as the docs are. Shared by the demo window,
-//! the snapshot renderer and the interaction tests.
+//! Observable Plot's documentation examples, ported to Native Shell (NSH):
+//! the datasets, every gallery chart, and the native NSH docs app.
 
 pub mod data;
 pub mod docs;
 pub mod examples;
+
+pub use docs::{APP_ID, App, app_root};
+
+use nsh_core::prelude::*;
+
+#[native_module("nsh-plot/demo")]
+fn native(registry: &mut Registry) {
+    registry.register::<App>();
+}
 
 /// What every example file uses.
 pub mod prelude {
     pub use crate::data;
     pub use crate::examples::{Example, example};
     pub use chrono::Datelike;
-    pub use gpui_plot::format::{format_number, format_time};
-    pub use gpui_plot::mark::*;
-    pub use gpui_plot::marks::*;
-    pub use gpui_plot::{
+    pub use nsh_plot::format::{format_number, format_time};
+    pub use nsh_plot::mark::*;
+    pub use nsh_plot::marks::*;
+    pub use nsh_plot::{
         AxisAnchor, Channel, Dataset, GroupReducer, LabelAnchor, LegendPosition, NormalizeBasis,
         Offset, Plot, Reducer, ScaleType, Selector, StackOffset, StackOrder, Table, Thresholds,
         TreeLayout, TreeSort, TreeSpec, Value,
     };
-    pub use gpui_plot::{ColorChannel, Geometry, NumberChannel};
+    pub use nsh_plot::{ColorChannel, Geometry, NumberChannel};
 }

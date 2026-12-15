@@ -1,7 +1,7 @@
 //! Shorthand: `features/shorthand.md`.
 
 use crate::prelude::*;
-use gpui_plot::{Dodge, DodgeAnchor};
+use nsh_plot::{Dodge, DodgeAnchor};
 
 pub fn examples() -> Vec<Example> {
     let builds: [fn() -> Plot; 20] = [
