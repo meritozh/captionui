@@ -149,8 +149,9 @@ pub fn popover_menu(go_home: impl Fn() + 'static) -> AnyElement {
                     .justify_between()
                     .child(
                         view().element_ref(&anchor).child(
-                            Button::new("打开操作菜单 ▾")
+                            Button::new("打开操作菜单")
                                 .variant(ButtonVariant::Secondary)
+                                .trailing_icon(Lucide::ChevronDown)
                                 .on_press(move || open.set(!open.get_untracked())),
                         ),
                     )

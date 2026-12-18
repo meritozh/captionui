@@ -66,12 +66,7 @@ fn DocsShell(_props: DocsShellProps) -> impl IntoElement {
         scroll_ref.scroll_to(point(px(0.0), px(0.0)), false);
     };
 
-    let accents = [
-        AccentPreset::KleinBlue,
-        AccentPreset::Vermilion,
-        AccentPreset::Forest,
-        AccentPreset::Obsidian,
-    ];
+    let accents = AccentPreset::ALL;
 
     // Sidebar component tree with live search filter
     let nav_list = scroll().flex_1().child(dynamic(move || {

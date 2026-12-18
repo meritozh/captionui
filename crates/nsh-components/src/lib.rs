@@ -28,6 +28,7 @@ pub mod navigation;
 pub mod number_input;
 pub mod otp_input;
 pub mod overlay;
+pub mod palette;
 pub mod radio;
 pub mod search_input;
 pub mod select;
@@ -71,6 +72,7 @@ pub mod prelude {
     pub use crate::number_input::NumberInput;
     pub use crate::otp_input::OtpInput;
     pub use crate::overlay::{MenuItem, ModalDialog, PopoverMenu, Toast, Tooltip};
+    pub use crate::palette::{AccentTokens, ColorScale, Oklch, Shade, Swatch};
     pub use crate::radio::{RadioAxis, RadioGroup, RadioOption};
     pub use crate::search_input::SearchInput;
     pub use crate::select::{Select, SelectOption};
@@ -83,7 +85,7 @@ pub mod prelude {
     pub use crate::textarea::TextArea;
     pub use crate::theme::{
         AccentPreset, Theme, ThemeColors, ThemeRadii, ThemeSpacing, ThemeTypography, ThemeMotion,
-        provide_theme, set_accent_preset, set_theme, theme,
+        provide_theme, set_accent_preset, set_accent_seed, set_theme, theme,
     };
     pub use crate::toolbar::{ButtonGroup, IconButton, Toolbar};
     pub use crate::tree::{TreeNode, TreeView};

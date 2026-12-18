@@ -7,21 +7,35 @@
 
 use nsh_core::prelude::*;
 
-/// Curated mineral accent presets that preserve NSH Monograph's quiet luxury.
+use crate::palette::ColorScale;
+
+/// Curated mineral accent presets (or any custom sRGB seed) whose full 11-step
+/// (`50..=950`) OKLCH color scale and light/dark accent tokens are computed
+/// automatically.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum AccentPreset {
-    /// International Klein Blue (`#002FA7` light / `#2351D4` dark).
+    /// International Klein Blue (`#002FA7`).
     #[default]
     KleinBlue,
-    /// Editorial Vermilion (`#B93224` light / `#D84E3C` dark).
+    /// Editorial Vermilion (`#B93224`).
     Vermilion,
-    /// Deep Malachite Forest (`#1B5E43` light / `#2A825D` dark).
+    /// Deep Malachite Forest (`#1B5E43`).
     Forest,
-    /// Pure Achromatic Obsidian (`#141518` light / `#F0EFEA` dark).
+    /// Pure Achromatic Obsidian (`#141518`).
     Obsidian,
+    /// Arbitrary 24-bit sRGB seed (`0xRRGGBB`) expanded into a full OKLCH scale.
+    Custom(u32),
 }
 
 impl AccentPreset {
+    /// The four curated NSH Monograph mineral presets.
+    pub const ALL: [Self; 4] = [
+        Self::KleinBlue,
+        Self::Vermilion,
+        Self::Forest,
+        Self::Obsidian,
+    ];
+
     /// Display label for pickers and previews.
     pub const fn label(self) -> &'static str {
         match self {
@@ -29,20 +43,40 @@ impl AccentPreset {
             Self::Vermilion => "Vermilion",
             Self::Forest => "Forest",
             Self::Obsidian => "Obsidian",
+            Self::Custom(_) => "Custom",
         }
+    }
+
+    /// 24-bit sRGB seed color (`0xRRGGBB`) used to generate the OKLCH ramp.
+    pub const fn seed(self) -> u32 {
+        match self {
+            Self::KleinBlue => 0x002FA7,
+            Self::Vermilion => 0xB93224,
+            Self::Forest => 0x1B5E43,
+            Self::Obsidian => 0x141518,
+            Self::Custom(hex) => hex & 0x00FF_FFFF,
+        }
+    }
+
+    /// Compute the full 11-step (`50..=950`) OKLCH color scale for this preset.
+    pub fn scale(self) -> ColorScale {
+        ColorScale::from_seed(self.seed())
     }
 }
 
 /// Adaptive light/dark color tokens for NSH Monograph.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ThemeColors {
-    // Swappable signature accent
+    // Swappable signature accent — computed automatically from `accent_scale`
+    pub accent_scale: ColorScale,
     pub accent: AdaptiveColor,
     pub accent_hover: AdaptiveColor,
     pub accent_pressed: AdaptiveColor,
     pub on_accent: AdaptiveColor,
     pub accent_text: AdaptiveColor,
     pub accent_halo: AdaptiveColor,
+    pub accent_subtle: AdaptiveColor,
+    pub accent_border: AdaptiveColor,
 
     // Achromatic grounds & surfaces
     pub surface: AdaptiveColor,
@@ -94,51 +128,28 @@ impl Default for ThemeColors {
 }
 
 impl ThemeColors {
-    /// Build the normative palette with a specific mineral accent preset.
+    /// Build the normative palette with a specific mineral accent preset,
+    /// computing its 11-step OKLCH color scale and deriving all `accent_*` roles.
     pub fn with_accent(preset: AccentPreset) -> Self {
-        let (accent, accent_hover, accent_pressed, on_accent, accent_text, accent_halo) =
-            match preset {
-                AccentPreset::KleinBlue => (
-                    AdaptiveColor::rgb(0x002FA7, 0x2351D4),
-                    AdaptiveColor::rgb(0x002485, 0x1C43B5),
-                    AdaptiveColor::rgb(0x001B66, 0x163694),
-                    AdaptiveColor::rgb(0xFAF9F6, 0xFAF9F6),
-                    AdaptiveColor::rgb(0x002FA7, 0x7AA0FF),
-                    AdaptiveColor::new(rgba(0x002FA726), rgba(0x7AA0FF38)),
-                ),
-                AccentPreset::Vermilion => (
-                    AdaptiveColor::rgb(0xB93224, 0xE56652),
-                    AdaptiveColor::rgb(0x9E281B, 0xD25542),
-                    AdaptiveColor::rgb(0x821E14, 0xBE4735),
-                    AdaptiveColor::rgb(0xFAF9F6, 0x0C0E13),
-                    AdaptiveColor::rgb(0xB93224, 0xE56652),
-                    AdaptiveColor::new(rgba(0xB9322424), rgba(0xE5665238)),
-                ),
-                AccentPreset::Forest => (
-                    AdaptiveColor::rgb(0x1B5E43, 0x247A58),
-                    AdaptiveColor::rgb(0x144B35, 0x1D6548),
-                    AdaptiveColor::rgb(0x0F3A29, 0x16513A),
-                    AdaptiveColor::rgb(0xFAF9F6, 0xFAF9F6),
-                    AdaptiveColor::rgb(0x1B5E43, 0x67C49B),
-                    AdaptiveColor::new(rgba(0x1B5E4324), rgba(0x67C49B38)),
-                ),
-                AccentPreset::Obsidian => (
-                    AdaptiveColor::rgb(0x141518, 0xF0EFEA),
-                    AdaptiveColor::rgb(0x26282E, 0xE2E0D8),
-                    AdaptiveColor::rgb(0x0B0C0E, 0xCFCCC2),
-                    AdaptiveColor::rgb(0xFAF9F6, 0x0C0E13),
-                    AdaptiveColor::rgb(0x141518, 0xF0EFEA),
-                    AdaptiveColor::new(rgba(0x14151822), rgba(0xF0EFEA33)),
-                ),
-            };
+        Self::with_seed(preset.seed())
+    }
+
+    /// Build the normative palette from any 24-bit sRGB seed (`0xRRGGBB`),
+    /// computing its 11-step OKLCH color scale and deriving all `accent_*` roles.
+    pub fn with_seed(seed: u32) -> Self {
+        let accent_scale = ColorScale::from_seed(seed);
+        let derived = accent_scale.derive_accent_tokens();
 
         Self {
-            accent,
-            accent_hover,
-            accent_pressed,
-            on_accent,
-            accent_text,
-            accent_halo,
+            accent_scale,
+            accent: derived.accent,
+            accent_hover: derived.accent_hover,
+            accent_pressed: derived.accent_pressed,
+            on_accent: derived.on_accent,
+            accent_text: derived.accent_text,
+            accent_halo: derived.accent_halo,
+            accent_subtle: derived.accent_subtle,
+            accent_border: derived.accent_border,
 
             surface: AdaptiveColor::rgb(0xFAF9F6, 0x0C0E13),
             surface_raised: AdaptiveColor::rgb(0xFFFFFF, 0x13161F),
@@ -321,6 +332,11 @@ impl Theme {
         }
     }
 
+    /// Create an NSH Monograph theme from any 24-bit sRGB accent seed (`0xRRGGBB`).
+    pub fn with_seed(seed: u32) -> Self {
+        Self::with_accent(AccentPreset::Custom(seed & 0x00FF_FFFF))
+    }
+
     /// Appearance-safe physical machined top rim + tight contact shadow for raised cards.
     pub fn card_shadows() -> [BoxShadow; 2] {
         [
@@ -417,6 +433,11 @@ pub fn set_theme(next: Theme) {
 /// Switch the app-wide mineral accent preset while keeping all other tokens.
 pub fn set_accent_preset(preset: AccentPreset) {
     global::<Theme>().set(Theme::with_accent(preset));
+}
+
+/// Switch the app-wide accent to an arbitrary 24-bit sRGB seed (`0xRRGGBB`).
+pub fn set_accent_seed(seed: u32) {
+    global::<Theme>().set(Theme::with_seed(seed));
 }
 
 /// Provide a scoped [`Theme`] override to descendant components.

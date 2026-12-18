@@ -4,7 +4,10 @@ use nsh_core::prelude::*;
 use crate::doc::{doc_page, labeled, open_specimen, specimen, usage};
 
 pub fn overview(go_home: impl Fn() + 'static) -> AnyElement {
-    let swatch = |name: &'static str, role: &'static str, color: AdaptiveColor| -> AnyElement {
+    let swatch = |name: &'static str,
+                  role: &'static str,
+                  color: fn() -> AdaptiveColor|
+     -> AnyElement {
         view()
             .flex_col()
             .flex_1()
@@ -42,16 +45,167 @@ pub fn overview(go_home: impl Fn() + 'static) -> AnyElement {
             .into_element()
     };
 
-    let t = theme();
     let palette = view()
         .flex_row()
         .gap(px(12.0))
-        .child(swatch("Surface", "surface", t.colors.surface))
-        .child(swatch("Raised", "surface_raised", t.colors.surface_raised))
-        .child(swatch("Ink Spine", "ink_action", t.colors.ink_action))
-        .child(swatch("Accent", "accent", t.colors.accent))
-        .child(swatch("Vermilion", "vermilion", t.colors.vermilion))
-        .child(swatch("Gold", "gold_fill", t.colors.gold_fill));
+        .child(swatch("Surface", "surface", || theme().colors.surface))
+        .child(swatch("Raised", "surface_raised", || theme().colors.surface_raised))
+        .child(swatch("Ink Spine", "ink_action", || theme().colors.ink_action))
+        .child(swatch("Accent", "accent", || theme().colors.accent))
+        .child(swatch("Accent Subtle", "accent_subtle", || theme().colors.accent_subtle))
+        .child(swatch("Vermilion", "vermilion", || theme().colors.vermilion))
+        .child(swatch("Gold", "gold_fill", || theme().colors.gold_fill));
+
+    // Computed 11-step OKLCH color ramps (50–950) for all four curated mineral accents.
+    let mut accent_scales = view().flex_col().w_full().gap(px(14.0));
+    for preset in AccentPreset::ALL {
+        let scale = preset.scale();
+        let anchor_swatch = scale.get(scale.anchor);
+        let seed_meta = format!(
+            "{} · SEED @ {} · oklch({:.2} {:.2} {:.0}°)",
+            anchor_swatch.hex_string(),
+            scale.anchor.label(),
+            anchor_swatch.oklch.l,
+            anchor_swatch.oklch.c,
+            anchor_swatch.oklch.h,
+        );
+
+        let mut ramp_row = view().flex_row().w_full().gap(px(5.0));
+        for sw in scale.swatches() {
+            let is_anchor = sw.shade == scale.anchor;
+            let fill = sw.hsla();
+            let light_ink = Hsla::from(rgb(0xFAF9F6));
+            let dark_ink = Hsla::from(rgb(0x0C0E13));
+            let dot_color = if light_ink.contrast_ratio(fill) >= dark_ink.contrast_ratio(fill) {
+                light_ink
+            } else {
+                dark_ink
+            };
+
+            let mut chip = view()
+                .h(px(44.0))
+                .w_full()
+                .rounded(px(6.0))
+                .bg(fill)
+                .border_1()
+                .border_color(AdaptiveColor::new(rgba(0x14151818), rgba(0xFFFFFF1C)))
+                .items_center()
+                .justify_center();
+
+            if is_anchor {
+                chip = chip.child(
+                    view()
+                        .w(px(6.0))
+                        .h(px(6.0))
+                        .rounded(px(9999.0))
+                        .bg(dot_color),
+                );
+            }
+
+            ramp_row = ramp_row.child(
+                view()
+                    .flex_col()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .gap(px(5.0))
+                    .child(chip)
+                    .child(
+                        view()
+                            .flex_col()
+                            .gap(px(1.0))
+                            .child(
+                                text(sw.shade.label())
+                                    .text_size(px(10.5))
+                                    .font_family(move || theme().typography.font_mono)
+                                    .font_weight(if is_anchor {
+                                        FontWeight::SEMIBOLD
+                                    } else {
+                                        FontWeight::MEDIUM
+                                    })
+                                    .text_color(move || {
+                                        if is_anchor {
+                                            theme().colors.on_surface
+                                        } else {
+                                            theme().colors.on_surface_secondary
+                                        }
+                                    }),
+                            )
+                            .child(
+                                text(sw.hex_string())
+                                    .text_size(px(9.5))
+                                    .font_family(move || theme().typography.font_mono)
+                                    .text_color(move || theme().colors.on_surface_muted),
+                            ),
+                    ),
+            );
+        }
+
+        let card = view()
+            .flex_col()
+            .w_full()
+            .p(px(16.0))
+            .gap(px(12.0))
+            .rounded(move || theme().radii.lg)
+            .bg(move || theme().colors.surface_raised)
+            .border_1()
+            .border_color(move || {
+                if theme().accent_preset == preset {
+                    theme().colors.border_control
+                } else {
+                    theme().colors.border
+                }
+            })
+            .shadow(Theme::card_shadows())
+            .cursor(Cursor::Pointer)
+            .on_press(move || set_accent_preset(preset))
+            .child(
+                view()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(12.0))
+                    .child(
+                        view()
+                            .flex_row()
+                            .items_center()
+                            .gap(px(8.0))
+                            .child(
+                                view()
+                                    .w(px(10.0))
+                                    .h(px(10.0))
+                                    .rounded(px(9999.0))
+                                    .bg(anchor_swatch.hsla()),
+                            )
+                            .child(
+                                text(preset.label())
+                                    .text_size(px(13.0))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(move || theme().colors.on_surface),
+                            )
+                            .child(
+                                text(seed_meta)
+                                    .text_size(px(10.5))
+                                    .font_family(move || theme().typography.font_mono)
+                                    .text_color(move || theme().colors.on_surface_muted),
+                            ),
+                    )
+                    .child(dynamic(move || {
+                        if theme().accent_preset == preset {
+                            Badge::new("ACTIVE")
+                                .variant(BadgeVariant::Accent)
+                                .into_element()
+                        } else {
+                            text("点击切换")
+                                .text_size(px(11.0))
+                                .text_color(move || theme().colors.on_surface_muted)
+                                .into_element()
+                        }
+                    })),
+            )
+            .child(ramp_row);
+
+        accent_scales = accent_scales.child(card);
+    }
 
     let radii_row = view()
         .flex_row()
@@ -66,26 +220,31 @@ pub fn overview(go_home: impl Fn() + 'static) -> AnyElement {
     doc_page(
         "OVERVIEW",
         "NSH Monograph",
-        "克制、精密、去繁复的原生 NSH 组件库：92% 无彩瓷白/丝绒靛墨骨架、等比圆角与可替换矿物主色。",
+        "克制、精密、去繁复的原生 NSH 组件库：92% 无彩瓷白/丝绒靛墨骨架、等比圆角与 OKLCH 自动派生矿物主色。",
         go_home,
         vec![
             open_specimen(
                 "System Overview",
                 "92-6-2 DISCIPLINE",
                 StatStrip::new(vec![
-                    StatItem::new("MODULES", "36").note("Pure nsh-core"),
+                    StatItem::new("MODULES", "37").note("Pure nsh-core"),
                     StatItem::new("COMPONENTS", "50").tone(StatTone::Accent).note("Interactive Docs"),
                     StatItem::new("CONTRAST", "17.34 : 1").note("WCAG AAA / AA"),
-                    StatItem::new("RADIUS", "4 / 6 / 8 / 10").note("Proportional"),
+                    StatItem::new("SCALE", "50 – 950").note("OKLCH 11-Step"),
                 ]),
             ),
             open_specimen("Semantic Palette", "ADAPTIVE LIGHT & DARK", palette),
+            open_specimen("Mineral Accent Scales", "OKLCH 50–950 · CLICK TO APPLY", accent_scales),
             specimen("Architectural Radius Scale", "PROPORTIONAL & CONCENTRIC", radii_row),
             usage(r#"use nsh_components::prelude::*;
 
-// Switch mineral accent globally or scope to a subtree:
+// Switch mineral accent globally (OKLCH 50–950 scale & tokens derived automatically):
 set_accent_preset(AccentPreset::KleinBlue);
-provide_theme(Theme::with_accent(AccentPreset::Forest));"#),
+set_accent_seed(0x7C3AED); // or any custom 24-bit sRGB seed
+
+// Inspect the computed 11-step scale directly:
+let scale = ColorScale::from_seed(0x002FA7);
+let tint = scale.hsla(Shade::S100);"#),
         ],
     )
 }
