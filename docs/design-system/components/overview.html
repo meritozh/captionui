@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NSH Monograph: Core Controls &amp; Precision Craft</title>
+<style>
+  :root {
+    --color-primary: #002FA7;
+    --color-on-primary: #FAF9F6;
+    --color-primary-hover: #002485;
+    --color-primary-pressed: #001B66;
+    --color-vermilion: #B93224;
+    --color-on-vermilion: #FAF9F6;
+    --color-vermilion-hover: #9E281B;
+    --color-gold-fill: #C9A55A;
+    --color-on-gold-fill: #141518;
+    --color-success: #1E6B47;
+    --color-warning: #8A540E;
+    --color-error: #A82424;
+
+    --color-light-surface: #FAF9F6;
+    --color-light-surface-raised: #FFFFFF;
+    --color-light-surface-sunken: #F2F1ED;
+    --color-light-surface-hover: #EAE9E4;
+    --color-light-ink-action: #141518;
+    --color-light-ink-action-hover: #26282E;
+    --color-light-on-ink-action: #FAF9F6;
+    --color-light-on-surface: #141518;
+    --color-light-on-surface-secondary: #555862;
+    --color-light-on-surface-muted: #696D78;
+    --color-light-border: #E5E4DF;
+    --color-light-border-control: #CFCED0;
+    --color-light-border-subtle: #EFEFE9;
+
+    --color-dark-surface: #0C0E13;
+    --color-dark-surface-raised: #13161F;
+    --color-dark-surface-sunken: #080A0E;
+    --color-dark-surface-hover: #1A1E2A;
+    --color-dark-ink-action: #F0EFEA;
+    --color-dark-on-ink-action: #0C0E13;
+    --color-dark-primary: #2351D4;
+    --color-dark-primary-hover: #1C43B5;
+    --color-dark-primary-text: #7AA0FF;
+    --color-dark-on-primary: #FAF9F6;
+    --color-dark-vermilion: #E56652;
+    --color-dark-on-vermilion: #0C0E13;
+    --color-dark-gold: #D8B970;
+    --color-dark-on-gold: #0C0E13;
+    --color-dark-on-surface: #F0EFEA;
+    --color-dark-on-surface-secondary: #A7ACB9;
+    --color-dark-on-surface-muted: #8A90A0;
+    --color-dark-border: #222634;
+    --color-dark-border-control: #343A4D;
+    --color-dark-border-subtle: #171A24;
+
+    --font-sans: "Switzer", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", sans-serif;
+    --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace;
+
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 10px;
+    --radius-xl: 14px;
+    --radius-full: 9999px;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    background: var(--color-light-surface);
+    color: var(--color-light-on-surface);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-feature-settings: "tnum";
+  }
+
+  .band { padding: 56px 32px; }
+  .band.light { background: var(--color-light-surface); color: var(--color-light-on-surface); }
+  .band.dark {
+    background: var(--color-dark-surface);
+    color: var(--color-dark-on-surface);
+    border-top: 1px solid var(--color-dark-border);
+  }
+  @media (max-width: 640px) { .band { padding: 32px 18px; } }
+
+  .wrap { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 48px; }
+
+  .meta {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-feature-settings: "tnum";
+  }
+  .light .meta { color: var(--color-light-on-surface-muted); }
+  .dark .meta { color: var(--color-dark-on-surface-muted); }
+
+  .hero {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 24px;
+    padding-bottom: 28px;
+  }
+  .light .hero { border-bottom: 1px solid var(--color-light-border); }
+  .dark .hero { border-bottom: 1px solid var(--color-dark-border); }
+
+  .hero h1, .hero h2 {
+    font-size: 32px;
+    font-weight: 500;
+    line-height: 1.2;
+    margin: 10px 0 0 0;
+  }
+  .hero p {
+    font-size: 13px;
+    line-height: 1.7;
+    max-width: 440px;
+    margin: 0;
+  }
+  .light .hero p { color: var(--color-light-on-surface-secondary); }
+  .dark .hero p { color: var(--color-dark-on-surface-secondary); }
+
+  /* Cardless sections separated by clean hairlines */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 40px;
+    align-items: start;
+  }
+  .sec-title {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0 0 18px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .col { display: flex; flex-direction: column; gap: 14px; }
+
+  /* Precision Buttons: 34px, 6px radius, machined top rim + tight contact shadow */
+  .btn {
+    height: 34px;
+    padding: 0 14px;
+    border-radius: var(--radius-md);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  #button-ink {
+    background: var(--color-light-ink-action);
+    color: var(--color-light-on-ink-action);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(20, 21, 24, 0.14);
+  }
+  #button-ink-hover {
+    background: var(--color-light-ink-action-hover);
+    color: var(--color-light-on-ink-action);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(20, 21, 24, 0.14);
+  }
+  #button-accent {
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(0, 47, 167, 0.22);
+  }
+  #button-accent-hover {
+    background: var(--color-primary-hover);
+    color: var(--color-on-primary);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+  #button-accent-pressed {
+    background: var(--color-primary-pressed);
+    color: var(--color-on-primary);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.24);
+  }
+  .btn-focus-light {
+    background: var(--color-light-surface-raised);
+    color: var(--color-light-on-surface);
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(0, 47, 167, 0.15);
+  }
+  #button-secondary {
+    background: var(--color-light-surface-raised);
+    color: var(--color-light-on-surface);
+    border-color: var(--color-light-border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(20, 21, 24, 0.05);
+  }
+  #button-secondary-hover {
+    background: var(--color-light-surface-hover);
+    color: var(--color-light-on-surface);
+    border-color: var(--color-light-border-control);
+  }
+  #button-vermilion {
+    background: var(--color-vermilion);
+    color: var(--color-on-vermilion);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(185, 50, 36, 0.18);
+  }
+  #button-vermilion-hover {
+    background: var(--color-vermilion-hover);
+    color: var(--color-on-vermilion);
+  }
+  #button-disabled {
+    background: var(--color-light-surface-sunken);
+    color: var(--color-light-on-surface-muted);
+    border-color: var(--color-light-border-subtle);
+  }
+
+  /* Dark Buttons */
+  #button-ink-dark {
+    background: var(--color-dark-ink-action);
+    color: var(--color-dark-on-ink-action);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+  #button-accent-dark {
+    background: var(--color-dark-primary);
+    color: var(--color-dark-on-primary);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+  #button-accent-dark-hover {
+    background: var(--color-dark-primary-hover);
+    color: var(--color-dark-on-primary);
+  }
+  .btn-focus-dark {
+    background: var(--color-dark-surface-raised);
+    color: var(--color-dark-on-surface);
+    border-color: var(--color-dark-primary-text);
+    box-shadow: 0 0 0 3px rgba(122, 160, 255, 0.22);
+  }
+  #button-secondary-dark {
+    background: var(--color-dark-surface-raised);
+    color: var(--color-dark-on-surface);
+    border-color: var(--color-dark-border);
+    box-shadow: inset 0 1px 0 rgba(240, 239, 234, 0.06);
+  }
+  #button-vermilion-dark {
+    background: var(--color-dark-vermilion);
+    color: var(--color-dark-on-vermilion);
+  }
+  #button-gold-dark {
+    background: var(--color-dark-gold);
+    color: var(--color-dark-on-gold);
+  }
+
+  /* Quiet Badges + Single Pigment Dot */
+  .badge {
+    height: 22px;
+    padding: 0 7px;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  #badge-neutral {
+    background: var(--color-light-surface-sunken);
+    color: var(--color-light-on-surface);
+    border: 1px solid var(--color-light-border);
+  }
+  #badge-success { background: var(--color-success); color: var(--color-on-primary); }
+  #badge-warning { background: var(--color-warning); color: var(--color-on-primary); }
+  #badge-gold-solid { background: var(--color-gold-fill); color: var(--color-on-gold-fill); }
+
+  .dot-blue { width: 5px; height: 5px; border-radius: 999px; background: var(--color-primary); display: inline-block; }
+  .dot-vermilion { width: 5px; height: 5px; border-radius: 999px; background: var(--color-vermilion); display: inline-block; }
+  .dot-gold { width: 5px; height: 5px; border-radius: 999px; background: var(--color-gold-fill); display: inline-block; }
+
+  /* Inputs: 36px, 6px radius, soft precision focus halo */
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 500; }
+  .input-box {
+    height: 36px;
+    padding: 0 12px;
+    border-radius: var(--radius-md);
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #input-default {
+    background: var(--color-light-surface-raised);
+    color: var(--color-light-on-surface);
+    border: 1px solid var(--color-light-border-control);
+    box-shadow: inset 0 1px 2px rgba(20, 21, 24, 0.03);
+  }
+  .input-focus-light {
+    background: var(--color-light-surface-raised);
+    color: var(--color-light-on-surface);
+    border: 1px solid var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(0, 47, 167, 0.14);
+  }
+  #input-error {
+    background: var(--color-light-surface-raised);
+    color: var(--color-error);
+    border: 1px solid var(--color-error);
+    box-shadow: 0 0 0 3px rgba(168, 36, 36, 0.12);
+  }
+  #input-disabled {
+    background: var(--color-light-surface-sunken);
+    color: var(--color-light-on-surface-muted);
+    border: 1px solid var(--color-light-border-subtle);
+  }
+  #input-dark {
+    background: var(--color-dark-surface-sunken);
+    color: var(--color-dark-on-surface);
+    border: 1px solid var(--color-dark-border-control);
+  }
+  .input-focus-dark {
+    background: var(--color-dark-surface-sunken);
+    color: var(--color-dark-on-surface);
+    border: 1px solid var(--color-dark-primary-text);
+    box-shadow: 0 0 0 3px rgba(122, 160, 255, 0.2);
+  }
+
+  /* Precision Ruler Slider + Monochrome Controls */
+  .ruler-track {
+    height: 24px;
+    display: flex;
+    align-items: center;
+    position: relative;
+  }
+  .ruler-line { width: 100%; height: 1px; position: relative; }
+  .light .ruler-line { background: rgba(20, 21, 24, 0.16); }
+  .dark .ruler-line { background: rgba(240, 239, 234, 0.16); }
+  .ruler-fill { position: absolute; left: 0; top: -0.5px; width: 62%; height: 2px; }
+  .light .ruler-fill { background: var(--color-light-ink-action); }
+  .dark .ruler-fill { background: var(--color-dark-ink-action); }
+  .ruler-ticks {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .ruler-ticks span { width: 1px; height: 5px; }
+  .ruler-ticks span.t { height: 10px; }
+  .light .ruler-ticks span { background: rgba(20, 21, 24, 0.18); }
+  .dark .ruler-ticks span { background: rgba(240, 239, 234, 0.18); }
+  .ruler-thumb {
+    position: absolute;
+    left: 62%;
+    transform: translateX(-50%);
+    width: 15px;
+    height: 15px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .light .ruler-thumb {
+    background: #FFFFFF;
+    border: 1.5px solid #141518;
+    box-shadow: 0 1px 4px rgba(20, 21, 24, 0.16);
+  }
+  .dark .ruler-thumb {
+    background: #13161F;
+    border: 1.5px solid #F0EFEA;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  }
+
+  .chk {
+    width: 16px;
+    height: 16px;
+    border-radius: var(--radius-sm);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .light .chk.on { background: var(--color-light-ink-action); color: var(--color-light-on-ink-action); }
+  .light .chk.off { background: var(--color-light-surface-raised); border: 1px solid var(--color-light-border-control); }
+  .dark .chk.on { background: var(--color-dark-ink-action); color: var(--color-dark-on-ink-action); }
+  .dark .chk.off { background: var(--color-dark-surface-sunken); border: 1px solid var(--color-dark-border-control); }
+
+  .sw {
+    width: 32px;
+    height: 18px;
+    border-radius: var(--radius-full);
+    padding: 2px;
+    display: inline-flex;
+    justify-content: flex-end;
+    align-items: center;
+  }
+  .light .sw { background: var(--color-light-ink-action); }
+  .light .sw span { width: 14px; height: 14px; border-radius: 999px; background: #FAF9F6; }
+  .dark .sw { background: var(--color-dark-ink-action); }
+  .dark .sw span { width: 14px; height: 14px; border-radius: 999px; background: #0C0E13; }
+
+  /* Card + Rare Quiet Accent Plate */
+  .card {
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  #card-monograph {
+    background: var(--color-light-surface-raised);
+    border: 1px solid var(--color-light-border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(20, 21, 24, 0.05);
+  }
+  #card-monograph-dark {
+    background: var(--color-dark-surface-raised);
+    border: 1px solid var(--color-dark-border);
+    box-shadow: inset 0 1px 0 rgba(240, 239, 234, 0.06);
+  }
+
+  .plate {
+    border-radius: var(--radius-xl);
+    padding: 28px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 210px;
+  }
+  #plate-accent {
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 14px 32px rgba(0, 47, 167, 0.16);
+  }
+  #plate-accent-dark {
+    background: var(--color-dark-primary);
+    color: var(--color-dark-on-primary);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 16px 36px rgba(0, 0, 0, 0.4);
+  }
+  .plate-head {
+    display: flex;
+    justify-content: space-between;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(250, 249, 246, 0.18);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    opacity: 0.82;
+  }
+  .plate-val { font-size: 36px; font-weight: 400; letter-spacing: -0.025em; margin: 22px 0 8px 0; line-height: 1.05; }
+  .plate-desc { font-size: 13px; line-height: 1.65; margin: 0; opacity: 0.88; max-width: 340px; }
+
+  #tooltip-default {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--color-light-on-surface);
+    color: var(--color-on-primary);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 7px 11px;
+    border-radius: var(--radius-md);
+    box-shadow: 0 6px 18px rgba(20, 21, 24, 0.16);
+  }
+
+  .tabs { display: flex; gap: 22px; }
+  .light .tabs { border-bottom: 1px solid var(--color-light-border); }
+  .dark .tabs { border-bottom: 1px solid var(--color-dark-border); }
+  .tab { padding: 8px 0; font-size: 13px; font-weight: 500; border-bottom: 1.5px solid transparent; margin-bottom: -1px; }
+  .light .tab { color: var(--color-light-on-surface-muted); }
+  .light .tab.on { color: var(--color-light-on-surface); border-bottom-color: var(--color-light-ink-action); }
+  .dark .tab { color: var(--color-dark-on-surface-muted); }
+  .dark .tab.on { color: var(--color-dark-on-surface); border-bottom-color: var(--color-dark-ink-action); }
+</style>
+</head>
+<body>
+
+  <!-- LIGHT MODE: PORCELAIN IVORY -->
+  <section class="band light">
+    <div class="wrap">
+      <header class="hero">
+        <div>
+          <div class="meta">NSH MONOGRAPH · LIGHT · PORCELAIN IVORY</div>
+          <h1>克制骨架与精密微件</h1>
+        </div>
+        <p>
+          92% 画面回归极净象牙瓷白与碳墨骨架；常规控件去彩色化，主色（默认克莱因蓝）可按应用替换，只落在稀缺焦面与关键点位上。
+        </p>
+      </header>
+
+      <!-- Open Cardless Controls + Precision Inputs -->
+      <div class="grid-2">
+        <div class="col">
+          <div class="sec-title">
+            <span>按钮与交互态</span>
+            <span class="meta">34PX · 6PX RADIUS</span>
+          </div>
+
+          <div class="tabs">
+            <span class="tab on">基础控件</span>
+            <span class="tab">焦点与按压</span>
+            <span class="tab">微饰状态</span>
+          </div>
+
+          <div class="row">
+            <!-- COMPONENT: button-ink -->
+            <button id="button-ink" class="btn">新建画布</button>
+            <!-- COMPONENT: button-ink-hover -->
+            <button id="button-ink-hover" class="btn">墨色悬停</button>
+            <!-- COMPONENT: button-secondary -->
+            <button id="button-secondary" class="btn">导出</button>
+            <!-- COMPONENT: button-secondary-hover -->
+            <button id="button-secondary-hover" class="btn">次要悬停</button>
+          </div>
+
+          <div class="row">
+            <!-- COMPONENT: button-accent -->
+            <button id="button-accent" class="btn">唯一主焦点</button>
+            <!-- COMPONENT: button-accent-hover -->
+            <button id="button-accent-hover" class="btn">悬停</button>
+            <!-- COMPONENT: button-accent-pressed -->
+            <button id="button-accent-pressed" class="btn">按压</button>
+            <button class="btn btn-focus-light">柔和焦点环</button>
+          </div>
+
+          <div class="row">
+            <!-- COMPONENT: button-vermilion -->
+            <button id="button-vermilion" class="btn">确认移除</button>
+            <!-- COMPONENT: button-vermilion-hover -->
+            <button id="button-vermilion-hover" class="btn">移除悬停</button>
+            <!-- COMPONENT: button-disabled -->
+            <button id="button-disabled" class="btn">不可用</button>
+          </div>
+
+          <div class="row" style="padding-top:6px;">
+            <span style="display:inline-flex;align-items:center;gap:8px;font-size:13px;">
+              <span class="chk on">✓</span><span>发丝边框</span>
+            </span>
+            <span style="display:inline-flex;align-items:center;gap:8px;font-size:13px;">
+              <span class="chk off"></span><span>紧凑表头</span>
+            </span>
+            <span style="display:inline-flex;align-items:center;gap:8px;font-size:13px;">
+              <span class="sw"><span></span></span><span>自动暗色</span>
+            </span>
+          </div>
+
+          <div class="row" style="padding-top:4px;">
+            <!-- COMPONENT: badge-neutral -->
+            <span id="badge-neutral" class="badge"><span class="dot-blue"></span>DEFAULT</span>
+            <!-- COMPONENT: badge-gold-solid -->
+            <span id="badge-gold-solid" class="badge">PINNED</span>
+            <!-- COMPONENT: badge-success -->
+            <span id="badge-success" class="badge">READY</span>
+            <!-- COMPONENT: badge-warning -->
+            <span id="badge-warning" class="badge">DRAFT</span>
+            <!-- COMPONENT: tooltip-default -->
+            <span id="tooltip-default">导出矢量快照 · ⌘E</span>
+          </div>
+        </div>
+
+        <div class="col">
+          <div class="sec-title">
+            <span>输入框与精密刻度</span>
+            <span class="meta">36PX · SOFT HALO FOCUS</span>
+          </div>
+
+          <div class="field">
+            <div class="field-top"><span>组件库标识</span><span class="meta">DEFAULT</span></div>
+            <!-- COMPONENT: input-default -->
+            <div id="input-default" class="input-box"><span>nsh-components</span><span class="meta">⌘K</span></div>
+          </div>
+
+          <div class="field">
+            <div class="field-top"><span>聚焦态（1px 边界 + 3px 柔光环）</span><span class="meta">FOCUS</span></div>
+            <div class="input-box input-focus-light"><span>monograph / porcelain</span></div>
+          </div>
+
+          <div class="field">
+            <div class="field-top"><span>校验错误</span><span class="meta">ERROR</span></div>
+            <!-- COMPONENT: input-error -->
+            <div id="input-error" class="input-box"><span>#002FA</span></div>
+            <span style="font-size:12px;color:var(--color-error);">色值须为 6 位十六进制（例如 #002FA7）。</span>
+          </div>
+
+          <div class="field">
+            <!-- COMPONENT: input-disabled -->
+            <div id="input-disabled" class="input-box"><span>只读系统令牌（已锁定）</span></div>
+          </div>
+
+          <div class="field" style="padding-top:4px;">
+            <div class="field-top"><span>网格阻尼刻度</span><span class="mono" style="font-size:12px;">62.0%</span></div>
+            <div class="ruler-track">
+              <div class="ruler-line"><div class="ruler-fill"></div></div>
+              <div class="ruler-ticks">
+                <span class="t"></span><span></span><span></span><span></span><span></span>
+                <span class="t"></span><span></span><span></span><span></span><span></span>
+                <span class="t"></span><span></span><span></span><span></span><span></span>
+                <span class="t"></span>
+              </div>
+              <div class="ruler-thumb"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quiet Containment Card vs Single Pure Pigment Plate -->
+      <div class="grid-2">
+        <!-- COMPONENT: card-monograph -->
+        <article id="card-monograph" class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="meta">CONTAINMENT CARD · 10PX</span>
+            <span class="dot-vermilion"></span>
+          </div>
+          <div>
+            <div style="font-size:16px;font-weight:600;margin-bottom:6px;">只在需要界定边界时使用卡片</div>
+            <p style="font-size:13px;line-height:1.68;color:var(--color-light-on-surface-secondary);margin:0;">
+              极细 1px 低透明墨线、顶部 1px 纯白微光边与贴底 2px 接触影，构成安静克制的纸瓷器质感，避免重重嵌套的框套框。
+            </p>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding-top:12px;border-top:1px solid var(--color-light-border-subtle);font-size:12px;">
+            <span style="color:var(--color-light-on-surface-muted);">渲染帧预算</span>
+            <span class="mono">0.18 ms / frame</span>
+          </div>
+        </article>
+
+        <!-- COMPONENT: plate-accent -->
+        <article id="plate-accent" class="plate">
+          <div class="plate-head mono">
+            <span>PURE PIGMENT PLATE · SWAPPABLE ACCENT</span>
+            <span>10.15 : 1</span>
+          </div>
+          <div>
+            <div class="plate-val mono">99.94%</div>
+            <p class="plate-desc">
+              不堆砌繁复装饰图形，只用一整块纯粹而克制的颜料面与精准留白，承接整页的视觉重心。
+            </p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- DARK MODE: VELVET INK -->
+  <section class="band dark">
+    <div class="wrap">
+      <header class="hero">
+        <div>
+          <div class="meta">NSH MONOGRAPH · DARK · VELVET INDIGO INK</div>
+          <h2>低眩光暗夜墨阶</h2>
+        </div>
+        <p>
+          摒弃死黑与刺眼大白块，以丝绒靛墨（#0C0E13）与极细微光顶边分层，保持与日间模式完全一致的克制秩序。
+        </p>
+      </header>
+
+      <div class="grid-2">
+        <!-- COMPONENT: card-monograph-dark -->
+        <div id="card-monograph-dark" class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="meta">DARK CONTROLS · 6PX RADIUS</span>
+            <span class="dot-gold"></span>
+          </div>
+          <div class="tabs">
+            <span class="tab on">墨阶控件</span>
+            <span class="tab">焦点光环</span>
+            <span class="tab">暗夜对比</span>
+          </div>
+          <div class="row">
+            <!-- COMPONENT: button-ink-dark -->
+            <button id="button-ink-dark" class="btn">保存变更</button>
+            <!-- COMPONENT: button-accent-dark -->
+            <button id="button-accent-dark" class="btn">主焦点</button>
+            <!-- COMPONENT: button-accent-dark-hover -->
+            <button id="button-accent-dark-hover" class="btn">悬停</button>
+          </div>
+          <div class="row">
+            <!-- COMPONENT: button-secondary-dark -->
+            <button id="button-secondary-dark" class="btn">取消</button>
+            <button class="btn btn-focus-dark">焦点态</button>
+            <!-- COMPONENT: button-vermilion-dark -->
+            <button id="button-vermilion-dark" class="btn">移除</button>
+            <!-- COMPONENT: button-gold-dark -->
+            <button id="button-gold-dark" class="btn">精选</button>
+          </div>
+          <div class="row" style="padding-top:2px;">
+            <span style="display:inline-flex;align-items:center;gap:8px;font-size:13px;"><span class="chk on">✓</span><span>丝光顶边</span></span>
+            <span style="display:inline-flex;align-items:center;gap:8px;font-size:13px;"><span class="sw"><span></span></span><span>深色同步</span></span>
+          </div>
+          <!-- COMPONENT: input-dark -->
+          <div id="input-dark" class="input-box"><span>AdaptiveColor::velvet_ink()</span><span class="meta">⌘K</span></div>
+          <div class="input-box input-focus-dark"><span>Focus halo · #7AA0FF</span></div>
+          <div class="ruler-track">
+            <div class="ruler-line"><div class="ruler-fill"></div></div>
+            <div class="ruler-ticks">
+              <span class="t"></span><span></span><span></span><span></span><span></span>
+              <span class="t"></span><span></span><span></span><span></span><span></span>
+              <span class="t"></span><span></span><span></span><span></span><span></span>
+              <span class="t"></span>
+            </div>
+            <div class="ruler-thumb"></div>
+          </div>
+        </div>
+
+        <!-- COMPONENT: plate-accent-dark -->
+        <article id="plate-accent-dark" class="plate">
+          <div class="plate-head mono">
+            <span>NOCTURNE PIGMENT PLATE</span>
+            <span>6.23 : 1 AA</span>
+          </div>
+          <div>
+            <div class="plate-val mono">16.77 : 1</div>
+            <p class="plate-desc">
+              暗夜下依然保持纯净的色块与克制的微边质感，所有数据读数以等宽数字静默对齐。
+            </p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>

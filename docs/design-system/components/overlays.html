@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NSH Monograph: Overlays, Menus &amp; Empty States</title>
+<style>
+  :root {
+    --color-primary: #002FA7;
+    --color-on-primary: #FAF9F6;
+    --color-vermilion: #B93224;
+    --color-on-vermilion: #FAF9F6;
+    --color-gold-fill: #C9A55A;
+    --color-success: #1E6B47;
+
+    --color-light-surface: #FAF9F6;
+    --color-light-surface-raised: #FFFFFF;
+    --color-light-surface-sunken: #F2F1ED;
+    --color-light-surface-hover: #EAE9E4;
+    --color-light-ink-action: #141518;
+    --color-light-on-ink-action: #FAF9F6;
+    --color-light-on-surface: #141518;
+    --color-light-on-surface-secondary: #555862;
+    --color-light-on-surface-muted: #696D78;
+    --color-light-border: #E5E4DF;
+    --color-light-border-control: #CFCED0;
+    --color-light-border-subtle: #EFEFE9;
+
+    --color-dark-surface: #0C0E13;
+    --color-dark-surface-raised: #13161F;
+    --color-dark-surface-sunken: #080A0E;
+    --color-dark-surface-hover: #1A1E2A;
+    --color-dark-ink-action: #F0EFEA;
+    --color-dark-on-ink-action: #0C0E13;
+    --color-dark-vermilion: #E56652;
+    --color-dark-on-vermilion: #0C0E13;
+    --color-dark-gold: #D8B970;
+    --color-dark-on-surface: #F0EFEA;
+    --color-dark-on-surface-secondary: #A7ACB9;
+    --color-dark-on-surface-muted: #8A90A0;
+    --color-dark-border: #222634;
+    --color-dark-border-control: #343A4D;
+
+    --font-sans: "Switzer", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", sans-serif;
+    --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace;
+
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 10px;
+    --radius-xl: 14px;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font-sans); background: var(--color-light-surface); -webkit-font-smoothing: antialiased; }
+  .mono { font-family: var(--font-mono); font-feature-settings: "tnum"; }
+  .meta { font-family: var(--font-mono); font-size: 10px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; font-feature-settings: "tnum"; }
+  .light .meta { color: var(--color-light-on-surface-muted); }
+  .dark .meta { color: var(--color-dark-on-surface-muted); }
+
+  .band { padding: 48px 28px; }
+  .band.light { background: var(--color-light-surface); color: var(--color-light-on-surface); }
+  .band.dark { background: var(--color-dark-surface); color: var(--color-dark-on-surface); border-top: 1px solid var(--color-dark-border); }
+
+  .wrap { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 36px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; align-items: start; }
+
+  .scrim {
+    border-radius: var(--radius-xl);
+    padding: 28px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .light .scrim { background: rgba(20, 21, 24, 0.24); border: 1px solid var(--color-light-border); }
+  .dark .scrim { background: rgba(0, 0, 0, 0.65); border: 1px solid var(--color-dark-border); }
+
+  .dialog {
+    width: 100%;
+    max-width: 420px;
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  #dialog-monograph {
+    background: var(--color-light-surface-raised);
+    color: var(--color-light-on-surface);
+    border: 1px solid var(--color-light-border);
+    box-shadow: 0 20px 48px rgba(20, 21, 24, 0.14), 0 2px 6px rgba(20, 21, 24, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  #dialog-monograph-dark {
+    background: var(--color-dark-surface-raised);
+    color: var(--color-dark-on-surface);
+    border: 1px solid #2D3345;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(240, 239, 234, 0.08);
+  }
+  .dialog-title { font-size: 18px; font-weight: 550; margin: 4px 0 0 0; }
+  .dialog-desc { font-size: 13px; line-height: 1.65; margin: 0; }
+  .light .dialog-desc { color: var(--color-light-on-surface-secondary); }
+  .dark .dialog-desc { color: var(--color-dark-on-surface-secondary); }
+
+  .input-box { height: 36px; padding: 0 12px; border-radius: var(--radius-md); font-size: 13px; display: flex; align-items: center; }
+  .light .input-box { background: var(--color-light-surface-raised); border: 1px solid var(--color-light-border-control); }
+  .dark .input-box { background: var(--color-dark-surface-sunken); border: 1px solid var(--color-dark-border-control); }
+
+  .actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px; }
+  .btn { height: 34px; padding: 0 14px; border-radius: var(--radius-md); font-size: 13px; font-weight: 500; border: 1px solid transparent; display: inline-flex; align-items: center; }
+  .btn-ink { background: var(--color-light-ink-action); color: var(--color-light-on-ink-action); }
+  .btn-sec { background: var(--color-light-surface-raised); color: var(--color-light-on-surface); border-color: var(--color-light-border); }
+  .dark .btn-sec { background: var(--color-dark-surface-raised); color: var(--color-dark-on-surface); border-color: var(--color-dark-border-control); }
+  .btn-vermilion { background: var(--color-vermilion); color: var(--color-on-vermilion); }
+  .dark .btn-vermilion { background: var(--color-dark-vermilion); color: var(--color-dark-on-vermilion); }
+
+  /* Concentric Menu: 6px item + 4px padding = 10px menu */
+  .menu { width: 100%; max-width: 268px; border-radius: var(--radius-lg); padding: 4px; display: flex; flex-direction: column; gap: 2px; }
+  #popover-menu {
+    background: var(--color-light-surface-raised);
+    border: 1px solid var(--color-light-border);
+    box-shadow: 0 8px 24px rgba(20, 21, 24, 0.08), 0 1px 2px rgba(20, 21, 24, 0.05);
+  }
+  #popover-menu-dark {
+    background: var(--color-dark-surface-raised);
+    border: 1px solid #2D3345;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+  }
+  .menu-item { height: 34px; padding: 0 10px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+  .light .menu-item.on { background: var(--color-light-surface-sunken); font-weight: 550; }
+  .dark .menu-item.on { background: var(--color-dark-surface-hover); font-weight: 550; }
+  .menu-sep { height: 1px; margin: 4px 6px; }
+  .light .menu-sep { background: var(--color-light-border-subtle); }
+  .dark .menu-sep { background: var(--color-dark-border); }
+  .light .danger { color: var(--color-vermilion); }
+  .dark .danger { color: var(--color-dark-vermilion); }
+
+  .toast { border-radius: var(--radius-lg); padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 13px; }
+  #toast-monograph {
+    background: var(--color-light-surface-raised);
+    border: 1px solid var(--color-light-border);
+    box-shadow: 0 6px 18px rgba(20, 21, 24, 0.07);
+  }
+  #toast-monograph-dark {
+    background: var(--color-dark-surface-raised);
+    border: 1px solid #2D3345;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+  }
+
+  .empty { border-radius: var(--radius-xl); padding: 32px; min-height: 204px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+  #empty-state-ivory {
+    background: var(--color-light-surface-raised);
+    border: 1px solid var(--color-light-border);
+    box-shadow: 0 1px 2px rgba(20, 21, 24, 0.04);
+  }
+  #empty-state-accent {
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 14px 32px rgba(0, 47, 167, 0.16);
+  }
+  .btn-rev {
+    height: 34px;
+    padding: 0 14px;
+    border-radius: var(--radius-md);
+    background: var(--color-on-primary);
+    color: var(--color-primary);
+    font-size: 13px;
+    font-weight: 600;
+    border: none;
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+  }
+</style>
+</head>
+<body>
+
+  <section class="band light">
+    <div class="wrap">
+      <div class="meta">SPECIMEN 03A · DIALOGS, MENUS, TOASTS &amp; EMPTY STATES · PORCELAIN IVORY</div>
+
+      <div class="grid-2">
+        <div class="scrim">
+          <!-- COMPONENT: dialog-monograph -->
+          <div id="dialog-monograph" class="dialog">
+            <div>
+              <div class="meta">DIALOG · 10PX RADIUS</div>
+              <h2 class="dialog-title">创建主题预设</h2>
+            </div>
+            <p class="dialog-desc">预设将写入 nsh-components 的 AdaptiveColor 令牌表，浅色与深色画布共享同一套语义键名。</p>
+            <div class="input-box">Monograph · Porcelain Ivory</div>
+            <div class="actions">
+              <button class="btn btn-sec">取消</button>
+              <button class="btn btn-ink">保存预设</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:22px;">
+          <div>
+            <div class="meta" style="margin-bottom:10px;">CONCENTRIC MENU (6PX + 4PX = 10PX)</div>
+            <!-- COMPONENT: popover-menu -->
+            <div id="popover-menu" class="menu">
+              <div class="menu-item on"><span>导出 DESIGN.md 令牌</span><span class="mono" style="font-size:11px;opacity:0.65;">⌘E</span></div>
+              <div class="menu-item"><span>切换暗夜墨阶预览</span><span class="mono" style="font-size:11px;opacity:0.65;">⌘⇧D</span></div>
+              <div class="menu-item"><span>复制色值</span><span class="mono" style="font-size:11px;opacity:0.65;">⌘C</span></div>
+              <div class="menu-sep"></div>
+              <div class="menu-item danger"><span>删除当前快照</span><span class="mono" style="font-size:11px;opacity:0.75;">⌫</span></div>
+            </div>
+          </div>
+
+          <!-- COMPONENT: toast-monograph -->
+          <div id="toast-monograph" class="toast">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="width:6px;height:6px;border-radius:999px;background:var(--color-success);flex-shrink:0;"></span>
+              <div>
+                <div style="font-weight:550;">令牌已同步</div>
+                <div style="color:var(--color-light-on-surface-secondary);font-size:12px;">全部对比度已通过 WCAG AA 校验。</div>
+              </div>
+            </div>
+            <span class="meta">0.12 S</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- COMPONENT: empty-state-ivory -->
+        <div id="empty-state-ivory" class="empty">
+          <div>
+            <div class="meta">EMPTY · 0 ITEMS</div>
+            <h3 class="dialog-title" style="margin-top:8px;">尚无已保存的组件画板</h3>
+            <p class="dialog-desc" style="margin-top:6px;">创建第一个画板后，即可在此并行检查浅色象牙瓷白与深色丝绒靛墨的渲染表现。</p>
+          </div>
+          <div><button class="btn btn-ink">创建首个画板</button></div>
+        </div>
+
+        <!-- COMPONENT: empty-state-accent -->
+        <div id="empty-state-accent" class="empty">
+          <div>
+            <div class="meta" style="color:rgba(250,249,246,0.78);">PURE PIGMENT EMPTY STATE</div>
+            <h3 class="dialog-title" style="margin-top:8px;color:#FAF9F6;">从一整块纯净色域开始</h3>
+            <p style="font-size:13px;line-height:1.65;margin:6px 0 0 0;color:rgba(250,249,246,0.88);">当需要一个安静而有力的起始焦面时，以纯色块与反白按钮取代空洞占位图。</p>
+          </div>
+          <button class="btn-rev">初始化 nsh-components</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band dark">
+    <div class="wrap">
+      <div class="meta">SPECIMEN 03B · DIALOGS, MENUS &amp; TOASTS · VELVET INK</div>
+      <div class="grid-2">
+        <div class="scrim">
+          <!-- COMPONENT: dialog-monograph-dark -->
+          <div id="dialog-monograph-dark" class="dialog">
+            <div>
+              <div class="meta">DIALOG · MACHINED RIM</div>
+              <h2 class="dialog-title">确认移除该主题分支</h2>
+            </div>
+            <p class="dialog-desc">移除后无法自动撤销，依赖该分支的组件预览将回退至默认 NSH Monograph 令牌。</p>
+            <div class="actions">
+              <button class="btn btn-sec">保留分支</button>
+              <button class="btn btn-vermilion">确认移除</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:20px;">
+          <!-- COMPONENT: popover-menu-dark -->
+          <div id="popover-menu-dark" class="menu">
+            <div class="menu-item on"><span>查看组件源码</span><span class="mono" style="font-size:11px;opacity:0.65;">⌘O</span></div>
+            <div class="menu-item"><span>运行对比度自检</span><span class="mono" style="font-size:11px;opacity:0.65;">⌘T</span></div>
+            <div class="menu-sep"></div>
+            <div class="menu-item danger"><span>重置主题覆盖</span><span class="mono" style="font-size:11px;opacity:0.75;">⌫</span></div>
+          </div>
+
+          <!-- COMPONENT: toast-monograph-dark -->
+          <div id="toast-monograph-dark" class="toast">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="width:6px;height:6px;border-radius:999px;background:var(--color-dark-gold);flex-shrink:0;"></span>
+              <div>
+                <div style="font-weight:550;">暗夜墨阶已激活</div>
+                <div style="color:var(--color-dark-on-surface-secondary);font-size:12px;">丝绒靛墨画布与微光顶边已生效。</div>
+              </div>
+            </div>
+            <span class="meta">ACTIVE</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>

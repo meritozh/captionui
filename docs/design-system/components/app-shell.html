@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NSH Monograph: Desktop App Shell &amp; Table</title>
+<style>
+  :root {
+    --color-primary: #002FA7;
+    --color-on-primary: #FAF9F6;
+    --color-vermilion: #B93224;
+    --color-gold-fill: #C9A55A;
+
+    --color-light-surface: #FAF9F6;
+    --color-light-surface-raised: #FFFFFF;
+    --color-light-surface-sunken: #F2F1ED;
+    --color-light-surface-hover: #EAE9E4;
+    --color-light-ink-action: #141518;
+    --color-light-on-ink-action: #FAF9F6;
+    --color-light-on-surface: #141518;
+    --color-light-on-surface-secondary: #555862;
+    --color-light-on-surface-muted: #696D78;
+    --color-light-border: #E5E4DF;
+    --color-light-border-subtle: #EFEFE9;
+
+    --color-dark-surface: #0C0E13;
+    --color-dark-surface-raised: #13161F;
+    --color-dark-surface-sunken: #080A0E;
+    --color-dark-surface-hover: #1A1E2A;
+    --color-dark-ink-action: #F0EFEA;
+    --color-dark-on-ink-action: #0C0E13;
+    --color-dark-primary: #2351D4;
+    --color-dark-primary-text: #7AA0FF;
+    --color-dark-on-surface: #F0EFEA;
+    --color-dark-on-surface-secondary: #A7ACB9;
+    --color-dark-on-surface-muted: #8A90A0;
+    --color-dark-border: #222634;
+    --color-dark-border-subtle: #171A24;
+
+    --font-sans: "Switzer", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", sans-serif;
+    --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace;
+
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 10px;
+    --radius-xl: 14px;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font-sans); background: var(--color-light-surface); -webkit-font-smoothing: antialiased; }
+  .mono { font-family: var(--font-mono); font-feature-settings: "tnum"; }
+  .meta { font-family: var(--font-mono); font-size: 10px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; font-feature-settings: "tnum"; }
+  .light .meta { color: var(--color-light-on-surface-muted); }
+  .dark .meta { color: var(--color-dark-on-surface-muted); }
+
+  .band { padding: 44px 28px; }
+  .band.light { background: var(--color-light-surface); color: var(--color-light-on-surface); }
+  .band.dark { background: var(--color-dark-surface); color: var(--color-dark-on-surface); border-top: 1px solid var(--color-dark-border); }
+  @media (max-width: 720px) { .band { padding: 24px 14px; } }
+
+  .wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+
+  .window {
+    border-radius: var(--radius-xl);
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 228px minmax(0, 1fr);
+    min-height: 540px;
+  }
+  #sidebar-shell {
+    background: var(--color-light-surface);
+    border: 1px solid var(--color-light-border);
+    box-shadow: 0 20px 50px rgba(20, 21, 24, 0.06), 0 1px 2px rgba(20, 21, 24, 0.04);
+  }
+  #sidebar-shell-dark {
+    background: var(--color-dark-surface);
+    border: 1px solid var(--color-dark-border);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  }
+  @media (max-width: 720px) {
+    .window { grid-template-columns: 1fr; }
+    .sidebar { border-right: none !important; border-bottom: 1px solid var(--color-light-border); }
+    .dark .sidebar { border-bottom-color: var(--color-dark-border); }
+  }
+
+  .sidebar { display: flex; flex-direction: column; justify-content: space-between; }
+  .light .sidebar { background: var(--color-light-surface-sunken); border-right: 1px solid var(--color-light-border); }
+  .dark .sidebar { background: var(--color-dark-surface-sunken); border-right: 1px solid var(--color-dark-border); }
+
+  .side-top { height: 46px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; }
+  .traffic { display: flex; gap: 7px; }
+  .traffic span { width: 10px; height: 10px; border-radius: 999px; }
+  .light .traffic span { background: rgba(20, 21, 24, 0.14); }
+  .dark .traffic span { background: rgba(240, 239, 234, 0.14); }
+
+  .nav { padding: 8px 12px 16px 12px; display: flex; flex-direction: column; gap: 16px; }
+  .nav-group { display: flex; flex-direction: column; gap: 2px; }
+  .nav-group .meta { padding: 6px 10px; }
+
+  .nav-item {
+    height: 34px;
+    padding: 0 10px;
+    border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 450;
+  }
+  .light .nav-item { color: var(--color-light-on-surface-secondary); }
+  .dark .nav-item { color: var(--color-dark-on-surface-secondary); }
+  #nav-item-active {
+    background: var(--color-light-surface-hover);
+    color: var(--color-light-on-surface);
+    font-weight: 550;
+  }
+  #nav-item-hover { background: var(--color-light-surface-hover); color: var(--color-light-on-surface); }
+  #nav-item-active-dark {
+    background: var(--color-dark-surface-hover);
+    color: var(--color-dark-on-surface);
+    font-weight: 550;
+    box-shadow: inset 0 1px 0 rgba(240, 239, 234, 0.08);
+  }
+
+  .dot-blue { width: 5px; height: 5px; border-radius: 999px; background: var(--color-primary); display: inline-block; }
+  .dot-blue-d { width: 5px; height: 5px; border-radius: 999px; background: var(--color-dark-primary-text); display: inline-block; }
+  .dot-vermilion { width: 5px; height: 5px; border-radius: 999px; background: var(--color-vermilion); display: inline-block; }
+  .dot-gold { width: 5px; height: 5px; border-radius: 999px; background: var(--color-gold-fill); display: inline-block; }
+
+  .side-foot {
+    padding: 12px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+  }
+  .light .side-foot { border-top: 1px solid var(--color-light-border); color: var(--color-light-on-surface-muted); }
+  .dark .side-foot { border-top: 1px solid var(--color-dark-border); color: var(--color-dark-on-surface-muted); }
+
+  .workspace { display: flex; flex-direction: column; min-width: 0; }
+  .topbar {
+    min-height: 46px;
+    padding: 6px 28px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .light .topbar { border-bottom: 1px solid var(--color-light-border-subtle); }
+  .dark .topbar { border-bottom: 1px solid var(--color-dark-border-subtle); }
+
+  .segmented {
+    display: inline-flex;
+    flex-shrink: 0;
+    padding: 2px;
+    border-radius: var(--radius-md);
+    gap: 2px;
+  }
+  .light .segmented { background: var(--color-light-surface-sunken); border: 1px solid var(--color-light-border); }
+  .dark .segmented { background: var(--color-dark-surface-sunken); border: 1px solid var(--color-dark-border); }
+  .seg { padding: 4px 10px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 500; white-space: nowrap; }
+  #segmented-active { background: var(--color-light-surface-raised); color: var(--color-light-on-surface); box-shadow: 0 1px 2px rgba(20, 21, 24, 0.06); }
+  .dark .seg-on-d { background: var(--color-dark-surface-raised); color: var(--color-dark-on-surface); }
+
+  .content { padding: 32px 32px 36px 32px; display: flex; flex-direction: column; gap: 32px; }
+  .page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }
+  .page-title { font-size: 24px; font-weight: 500; margin: 6px 0 0 0; line-height: 1.25; }
+
+  .btn {
+    height: 34px;
+    padding: 0 14px;
+    border-radius: var(--radius-md);
+    font-size: 13px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .btn-ink { background: var(--color-light-ink-action); color: var(--color-light-on-ink-action); }
+  .dark .btn-ink { background: var(--color-dark-ink-action); color: var(--color-dark-on-ink-action); }
+  .btn-sec { background: var(--color-light-surface-raised); color: var(--color-light-on-surface); border-color: var(--color-light-border); }
+  .dark .btn-sec { background: var(--color-dark-surface-raised); color: var(--color-dark-on-surface); border-color: var(--color-dark-border); }
+
+  .kpi {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 24px;
+    padding: 18px 0;
+  }
+  .light .kpi { border-top: 1px solid var(--color-light-border); border-bottom: 1px solid var(--color-light-border); }
+  .dark .kpi { border-top: 1px solid var(--color-dark-border); border-bottom: 1px solid var(--color-dark-border); }
+  .kpi-val { font-family: var(--font-mono); font-size: 22px; font-weight: 450; font-feature-settings: "tnum"; margin-top: 6px; }
+
+  .table-wrap { border-radius: var(--radius-lg); overflow-x: auto; }
+  #table-monograph {
+    background: var(--color-light-surface-raised);
+    border: 1px solid var(--color-light-border);
+    box-shadow: 0 1px 2px rgba(20, 21, 24, 0.04);
+  }
+  #table-monograph-dark {
+    background: var(--color-dark-surface-raised);
+    border: 1px solid var(--color-dark-border);
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 480px; }
+  th { text-align: left; padding: 11px 16px; font-family: var(--font-mono); font-size: 10px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; }
+  .light th { color: var(--color-light-on-surface-muted); border-bottom: 1px solid var(--color-light-border); }
+  .dark th { color: var(--color-dark-on-surface-muted); border-bottom: 1px solid var(--color-dark-border); }
+  td { padding: 12px 16px; }
+  .light tr:not(:last-child) td { border-bottom: 1px solid var(--color-light-border-subtle); }
+  .dark tr:not(:last-child) td { border-bottom: 1px solid var(--color-dark-border-subtle); }
+  .light tr.sel td { background: var(--color-light-surface-sunken); }
+  .dark tr.sel td { background: var(--color-dark-surface-hover); }
+  .num { text-align: right; font-family: var(--font-mono); font-feature-settings: "tnum"; }
+  .status { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; }
+</style>
+</head>
+<body>
+
+  <section class="band light">
+    <div class="wrap">
+      <div class="meta">SPECIMEN 02A · DESKTOP APP SHELL &amp; TABLE · PORCELAIN IVORY</div>
+      <!-- COMPONENT: sidebar-shell -->
+      <div id="sidebar-shell" class="window">
+        <aside class="sidebar">
+          <div>
+            <div class="side-top">
+              <div class="traffic"><span></span><span></span><span></span></div>
+              <span class="meta">NSH · 0.9</span>
+            </div>
+            <nav class="nav">
+              <div class="nav-group">
+                <div class="meta">WORKSPACE</div>
+                <!-- COMPONENT: nav-item-active -->
+                <div id="nav-item-active" class="nav-item"><span>组件总览</span><span class="dot-blue"></span></div>
+                <!-- COMPONENT: nav-item-hover -->
+                <div id="nav-item-hover" class="nav-item"><span>色彩与边界</span><span class="mono" style="font-size:11px;opacity:0.6;">48</span></div>
+                <div class="nav-item"><span>排版与刻度</span><span class="mono" style="font-size:11px;opacity:0.6;">11</span></div>
+              </div>
+              <div class="nav-group">
+                <div class="meta">NSH-PLOT</div>
+                <div class="nav-item"><span>静态画布</span><span class="mono" style="font-size:11px;opacity:0.6;">451</span></div>
+                <div class="nav-item"><span>性能告警</span><span class="dot-vermilion"></span></div>
+              </div>
+            </nav>
+          </div>
+          <div class="side-foot">
+            <span>象牙瓷白</span>
+            <span class="mono" style="font-size:11px;">⌘⇧D</span>
+          </div>
+        </aside>
+
+        <main class="workspace">
+          <div class="topbar">
+            <span class="meta">CRATES / NSH-COMPONENTS</span>
+            <div class="segmented">
+              <!-- COMPONENT: segmented-active -->
+              <span id="segmented-active" class="seg">列表</span>
+              <span class="seg">画廊</span>
+              <span class="seg">令牌</span>
+            </div>
+          </div>
+
+          <div class="content">
+            <div class="page-head">
+              <div>
+                <div class="meta">MODULE INVENTORY · 2026-12</div>
+                <h1 class="page-title">核心组件与渲染基准</h1>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn btn-sec">导出 Token</button>
+                <button class="btn btn-ink">新建组件</button>
+              </div>
+            </div>
+
+            <div class="kpi">
+              <div><div class="meta">INK CONTRAST</div><div class="kpi-val">17.34 : 1</div></div>
+              <div><div class="meta">ACCENT CONTRAST</div><div class="kpi-val" style="color:var(--color-primary);">10.15 : 1</div></div>
+              <div><div class="meta">FRAME BUDGET</div><div class="kpi-val">8.00 ms</div></div>
+              <div><div class="meta">RADIUS SCALE</div><div class="kpi-val">4 / 6 / 10</div></div>
+            </div>
+
+            <!-- COMPONENT: table-monograph -->
+            <div id="table-monograph" class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>组件族</th><th>状态</th><th>圆角</th><th class="num">渲染耗时</th><th class="num">更新日期</th></tr>
+                </thead>
+                <tbody>
+                  <tr class="sel">
+                    <td><strong>Button · 按钮族</strong></td>
+                    <td><span class="status"><span class="dot-blue"></span>稳定</span></td>
+                    <td class="mono" style="font-size:12px;">6 px</td>
+                    <td class="num">0.18 ms</td>
+                    <td class="num">2026-12-16</td>
+                  </tr>
+                  <tr>
+                    <td>Slider · 刻度滑块</td>
+                    <td><span class="status"><span class="dot-gold"></span>精选</span></td>
+                    <td class="mono" style="font-size:12px;">6 px</td>
+                    <td class="num">0.21 ms</td>
+                    <td class="num">2026-12-15</td>
+                  </tr>
+                  <tr>
+                    <td>Dialog · 焦点弹窗</td>
+                    <td><span class="status"><span class="dot-vermilion"></span>待复核</span></td>
+                    <td class="mono" style="font-size:12px;">10 px</td>
+                    <td class="num">0.34 ms</td>
+                    <td class="num">2026-12-14</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </section>
+
+  <section class="band dark">
+    <div class="wrap">
+      <div class="meta">SPECIMEN 02B · DESKTOP APP SHELL &amp; TABLE · VELVET INK</div>
+      <!-- COMPONENT: sidebar-shell-dark -->
+      <div id="sidebar-shell-dark" class="window">
+        <aside class="sidebar">
+          <div>
+            <div class="side-top">
+              <div class="traffic"><span></span><span></span><span></span></div>
+              <span class="meta">NSH · 0.9</span>
+            </div>
+            <nav class="nav">
+              <div class="nav-group">
+                <div class="meta">NOCTURNE</div>
+                <!-- COMPONENT: nav-item-active-dark -->
+                <div id="nav-item-active-dark" class="nav-item"><span>组件总览</span><span class="dot-blue-d"></span></div>
+                <div class="nav-item"><span>暗夜墨阶</span><span class="mono" style="font-size:11px;opacity:0.6;">24</span></div>
+                <div class="nav-item"><span>数据表格</span><span class="mono" style="font-size:11px;opacity:0.6;">04</span></div>
+              </div>
+            </nav>
+          </div>
+          <div class="side-foot">
+            <span>丝绒靛墨</span>
+            <span class="mono" style="font-size:11px;">⌘⇧D</span>
+          </div>
+        </aside>
+
+        <main class="workspace">
+          <div class="topbar">
+            <span class="meta">ADAPTIVE COLOR · DARK APPEARANCE</span>
+            <div class="segmented">
+              <span class="seg seg-on-d">列表</span>
+              <span class="seg">画廊</span>
+            </div>
+          </div>
+          <div class="content">
+            <div class="page-head">
+              <div>
+                <div class="meta">LOW-GLARE WORKBENCH</div>
+                <h2 class="page-title">深色工作台与表格秩序</h2>
+              </div>
+              <button class="btn btn-ink">同步令牌</button>
+            </div>
+            <!-- COMPONENT: table-monograph-dark -->
+            <div id="table-monograph-dark" class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>层级角色</th><th>色值</th><th>用途</th><th class="num">对比度</th></tr>
+                </thead>
+                <tbody>
+                  <tr class="sel">
+                    <td><strong>dark.surface</strong></td>
+                    <td class="mono" style="font-size:12px;">#0C0E13</td>
+                    <td><span class="status"><span class="dot-blue-d"></span>主画布</span></td>
+                    <td class="num">16.77 : 1</td>
+                  </tr>
+                  <tr>
+                    <td>dark.surface-raised</td>
+                    <td class="mono" style="font-size:12px;">#13161F</td>
+                    <td><span class="status"><span class="dot-gold"></span>抬升卡片</span></td>
+                    <td class="num">15.69 : 1</td>
+                  </tr>
+                  <tr>
+                    <td>dark.vermilion</td>
+                    <td class="mono" style="font-size:12px;">#E56652</td>
+                    <td><span class="status"><span class="dot-vermilion"></span>单点警示</span></td>
+                    <td class="num">5.84 : 1</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>

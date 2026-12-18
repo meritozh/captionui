@@ -1,0 +1,25 @@
+[package]
+name = "nsh-components"
+description = "General-purpose native UI components for Native Shell (NSH), following the NSH Monograph design system."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+nsh-core.workspace = true
+nsh-base = { workspace = true, default-features = false }
+nsh-icon.workspace = true
+nsh-icon-lucide.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+nsh-engine.workspace = true
+nsh-testing.workspace = true
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+nsh-platform-macos = { workspace = true, default-features = false, features = ["svg"] }
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+nsh-platform-linux = { workspace = true, default-features = false, features = ["svg", "webp"] }
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+nsh-platform-windows = { workspace = true, default-features = false, features = ["svg", "webp"] }

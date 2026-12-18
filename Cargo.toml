@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/nsh-plot", "demo"]
+members = ["crates/nsh-plot", "crates/nsh-components", "demo"]
 resolver = "3"
 
 [workspace.package]
@@ -10,7 +10,10 @@ publish = false
 
 [workspace.dependencies]
 nsh-plot = { path = "crates/nsh-plot" }
+nsh-components = { path = "crates/nsh-components" }
 nsh-core = "0.9.0"
+nsh-icon = "0.2.5"
+nsh-icon-lucide = "0.2.5"
 nsh-base = "0.9.0"
 nsh-engine = "0.9.0"
 nsh-platform-macos = "0.9.0"
