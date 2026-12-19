@@ -347,8 +347,61 @@ fn hex_with_alpha(hex: u32, alpha: u8) -> Hsla {
 }
 
 impl ColorScale {
+    /// Pick distinct hover and pressed shades that keep `on_ink` at WCAG AA (`>= 4.5:1`).
+    fn interactive_steps(&self, base_idx: usize, on_ink: u32) -> (u32, u32) {
+        let base_hex = self.by_index(base_idx).hex;
+        let ink = hex_hsla(on_ink);
+        // Darker steps strengthen contrast against light ink; lighter steps against dark ink.
+        let primary_dir: isize = if on_ink == LIGHT_INK_HEX { 1 } else { -1 };
+
+        let collect = |dir: isize| -> Vec<u32> {
+            let mut out = Vec::new();
+            for dist in 1..=10isize {
+                let idx = base_idx as isize + dir * dist;
+                if !(0..=10).contains(&idx) {
+                    break;
+                }
+                let hex = self.by_index(idx as usize).hex;
+                if hex != base_hex
+                    && !out.contains(&hex)
+                    && ink.contrast_ratio(hex_hsla(hex)) >= 4.5
+                {
+                    out.push(hex);
+                    if out.len() == 2 {
+                        break;
+                    }
+                }
+            }
+            out
+        };
+
+        let primary = collect(primary_dir);
+        if primary.len() == 2 {
+            return (primary[0], primary[1]);
+        }
+        // Near either end of the ramp (e.g. Obsidian light 950 / dark 100), fall back to the
+        // opposite direction so hover and pressed progress monotonically.
+        let opposite = collect(-primary_dir);
+        if opposite.len() == 2 {
+            return (opposite[0], opposite[1]);
+        }
+        let mut combined = primary;
+        for hex in opposite {
+            if !combined.contains(&hex) {
+                combined.push(hex);
+                if combined.len() == 2 {
+                    return (combined[0], combined[1]);
+                }
+            }
+        }
+        let hover = combined.first().copied().unwrap_or(base_hex);
+        let pressed = combined.get(1).copied().unwrap_or(hover);
+        (hover, pressed)
+    }
+
     /// Derive all adaptive light/dark accent tokens from this 11-step OKLCH scale,
-    /// enforcing WCAG AA (`>= 4.5:1`) for `on_accent` and `accent_text`.
+    /// enforcing WCAG AA (`>= 4.5:1`) for `on_accent` (across rest, hover, and
+    /// pressed states) and `accent_text`.
     pub fn derive_accent_tokens(&self) -> AccentTokens {
         let light_surface = hex_hsla(LIGHT_SURFACE_HEX);
         let dark_surface = hex_hsla(DARK_SURFACE_HEX);
@@ -366,26 +419,17 @@ impl ColorScale {
         }
         let light_accent = self.by_index(light_idx).hex;
         let (light_on_accent, _) = best_on_ink(light_accent);
-        let (light_hover_idx, light_pressed_idx) = if light_idx == 10 {
-            // Already at the deepest step (e.g. Obsidian 950): lift slightly on hover.
-            (8, 9)
-        } else if light_idx == 9 {
-            (10, 8)
-        } else {
-            (light_idx + 1, light_idx + 2)
-        };
-        let light_hover = self.by_index(light_hover_idx).hex;
-        let light_pressed = self.by_index(light_pressed_idx).hex;
+        let (light_hover, light_pressed) = self.interactive_steps(light_idx, light_on_accent);
 
         // 2. Dark-mode solid accent.
-        let (dark_idx, dark_hover_idx, dark_pressed_idx) = if achromatic && anchor_idx >= 7 {
+        let dark_idx = if achromatic && anchor_idx >= 7 {
             // Dark achromatic seed (Obsidian): invert to light porcelain steps in dark mode.
-            (1, 2, 3)
+            1
         } else {
             // Chromatic seed: lift 1 step lighter than light mode for luminance on velvet ink,
             // while ensuring WCAG AA contrast for `on_accent` and clear separation from dark bg.
             let preferred = light_idx.saturating_sub(1).clamp(4, 6);
-            let chosen = if best_on_ink(self.by_index(preferred).hex).1 >= 4.5
+            if best_on_ink(self.by_index(preferred).hex).1 >= 4.5
                 && hex_hsla(self.by_index(preferred).hex).contrast_ratio(dark_surface) >= 2.4
             {
                 preferred
@@ -398,15 +442,11 @@ impl ColorScale {
                     })
                     .min_by_key(|&i| i.abs_diff(preferred))
                     .unwrap_or(4)
-            };
-            let hover = (chosen + 1).min(10);
-            let pressed = (chosen + 2).min(10);
-            (chosen, hover, pressed)
+            }
         };
         let dark_accent = self.by_index(dark_idx).hex;
         let (dark_on_accent, _) = best_on_ink(dark_accent);
-        let dark_hover = self.by_index(dark_hover_idx).hex;
-        let dark_pressed = self.by_index(dark_pressed_idx).hex;
+        let (dark_hover, dark_pressed) = self.interactive_steps(dark_idx, dark_on_accent);
 
         // 3. Accent text (guaranteed >= 4.5:1 on both surface and raised surface).
         let mut light_text_idx = light_idx;
@@ -616,14 +656,42 @@ mod tests {
             let scale = ColorScale::from_seed(seed);
             let tokens = scale.derive_accent_tokens();
 
-            assert!(
-                tokens.on_accent.light.contrast_ratio(tokens.accent.light) >= 4.5,
-                "seed #{seed:06X}: light on_accent contrast < 4.5"
-            );
-            assert!(
-                tokens.on_accent.dark.contrast_ratio(tokens.accent.dark) >= 4.5,
-                "seed #{seed:06X}: dark on_accent contrast < 4.5"
-            );
+            for (mode, on_accent, rest, hover, pressed) in [
+                (
+                    "light",
+                    tokens.on_accent.light,
+                    tokens.accent.light,
+                    tokens.accent_hover.light,
+                    tokens.accent_pressed.light,
+                ),
+                (
+                    "dark",
+                    tokens.on_accent.dark,
+                    tokens.accent.dark,
+                    tokens.accent_hover.dark,
+                    tokens.accent_pressed.dark,
+                ),
+            ] {
+                for (state, bg) in [("rest", rest), ("hover", hover), ("pressed", pressed)] {
+                    let ratio = on_accent.contrast_ratio(bg);
+                    assert!(
+                        ratio >= 4.5,
+                        "seed #{seed:06X}: {mode} on_accent {state} contrast {ratio:.2} < 4.5"
+                    );
+                }
+                assert_ne!(
+                    rest, hover,
+                    "seed #{seed:06X}: {mode} accent hover matches rest"
+                );
+                assert_ne!(
+                    rest, pressed,
+                    "seed #{seed:06X}: {mode} accent pressed matches rest"
+                );
+                assert_ne!(
+                    hover, pressed,
+                    "seed #{seed:06X}: {mode} accent pressed matches hover"
+                );
+            }
             assert!(
                 tokens.accent_text.light.contrast_ratio(light_bg) >= 4.5,
                 "seed #{seed:06X}: light accent_text contrast < 4.5"
