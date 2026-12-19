@@ -6,12 +6,21 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+default = ["editor", "highlight", "rich-editor", "term", "emoji-picker"]
+editor = ["nsh-base/editor"]
+highlight = ["nsh-base/highlight"]
+rich-editor = ["nsh-base/rich-editor"]
+term = ["nsh-base/term"]
+emoji-picker = ["nsh-base/emoji-picker"]
+
 [dependencies]
 nsh-core.workspace = true
 nsh-base = { workspace = true, default-features = false }
 nsh-icon.workspace = true
 nsh-icon-lucide.workspace = true
 chrono.workspace = true
+serde_json = "1"
 
 [dev-dependencies]
 nsh-engine.workspace = true

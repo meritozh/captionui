@@ -185,6 +185,10 @@ impl IntoElement for TreeView {
                         }
                     })
                     .hover(|s| s.bg(move || theme().colors.surface_hover))
+                    .focus_visible(|s| {
+                        s.ring(px(2.0))
+                            .ring_color(move || theme().colors.accent_halo)
+                    })
                     .child(
                         view()
                             .flex_row()

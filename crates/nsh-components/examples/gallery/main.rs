@@ -57,6 +57,7 @@ struct DocsShellProps {}
 
 #[component]
 fn DocsShell(_props: DocsShellProps) -> impl IntoElement {
+    theme().apply_runtime();
     let active_id = signal(DocId::Overview);
     let filter = signal(String::new());
     let scroll_ref = element_ref();
@@ -207,7 +208,7 @@ fn DocsShell(_props: DocsShellProps) -> impl IntoElement {
             view()
                 .px(px(12.0))
                 .pb(px(12.0))
-                .child(SearchInput::new(filter).placeholder("筛选 50 个组件...")),
+                .child(SearchInput::new(filter).placeholder("筛选 69 页组件文档...")),
         )
         .child(nav_list)
         .child(

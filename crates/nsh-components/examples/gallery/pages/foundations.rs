@@ -227,8 +227,8 @@ pub fn overview(go_home: impl Fn() + 'static) -> AnyElement {
                 "System Overview",
                 "92-6-2 DISCIPLINE",
                 StatStrip::new(vec![
-                    StatItem::new("MODULES", "37").note("Pure nsh-core"),
-                    StatItem::new("COMPONENTS", "50").tone(StatTone::Accent).note("Interactive Docs"),
+                    StatItem::new("MODULES", "54").note("Full nsh/base"),
+                    StatItem::new("PAGES", "69").tone(StatTone::Accent).note("Interactive Docs"),
                     StatItem::new("CONTRAST", "17.34 : 1").note("WCAG AAA / AA"),
                     StatItem::new("SCALE", "50 – 950").note("OKLCH 11-Step"),
                 ]),
@@ -360,23 +360,23 @@ pub fn toolbar(go_home: impl Fn() + 'static) -> AnyElement {
 
     doc_page(
         "ACTIONS",
-        "ButtonGroup & Toolbar",
+        "ToolbarGroup & Toolbar",
         "共享外圆角与 1px 内发丝线的连体按钮组，以及 42px 高度的工具栏条。",
         go_home,
         vec![
             specimen(
-                "ButtonGroup",
+                "ToolbarGroup",
                 "6PX SHARED RADIUS · 1PX INTERNAL HAIRLINES",
                 view()
                     .flex_row()
                     .items_center()
                     .justify_between()
                     .child(
-                        ButtonGroup::new()
-                            .item("日", move || last.set("ButtonGroup -> 日".to_owned()))
-                            .item("周", move || last.set("ButtonGroup -> 周".to_owned()))
-                            .item("月", move || last.set("ButtonGroup -> 月".to_owned()))
-                            .item("年", move || last.set("ButtonGroup -> 年".to_owned())),
+                        ToolbarGroup::new()
+                            .item("日", move || last.set("ToolbarGroup -> 日".to_owned()))
+                            .item("周", move || last.set("ToolbarGroup -> 周".to_owned()))
+                            .item("月", move || last.set("ToolbarGroup -> 月".to_owned()))
+                            .item("年", move || last.set("ToolbarGroup -> 年".to_owned())),
                     )
                     .child(
                         text(move || SharedString::from(last.get()))
@@ -393,7 +393,7 @@ pub fn toolbar(go_home: impl Fn() + 'static) -> AnyElement {
                     .child(IconButton::new(Lucide::Redo2, "重做").variant(ButtonVariant::Ghost).size(ButtonSize::Sm).on_press(move || last.set("Toolbar -> 重做".to_owned())))
                     .separator()
                     .child(
-                        ButtonGroup::new()
+                        ToolbarGroup::new()
                             .item("左对齐", move || last.set("Toolbar -> 左对齐".to_owned()))
                             .item("居中", move || last.set("Toolbar -> 居中".to_owned()))
                             .item("右对齐", move || last.set("Toolbar -> 右对齐".to_owned())),
@@ -404,7 +404,7 @@ pub fn toolbar(go_home: impl Fn() + 'static) -> AnyElement {
             usage(r#"Toolbar::new()
     .child(IconButton::new(Lucide::Undo2, "撤销").variant(ButtonVariant::Ghost).size(ButtonSize::Sm))
     .separator()
-    .child(ButtonGroup::new().item("日", || {}).item("周", || {}))"#),
+    .child(ToolbarGroup::new().item("日", || {}).item("周", || {}))"#),
         ],
     )
 }

@@ -1,38 +1,18 @@
 //! Floating surfaces backed by `nsh-base`: [`ModalDialog`] (`nsh_base::dialog`),
-//! concentric [`PopoverMenu`] (`nsh_base::popover`), [`Toast`] (`nsh_base::toast`),
-//! and [`Tooltip`] (with [`Tooltip::hint`] backed by `nsh_base::tooltip`).
+//! [`Popover`] (`nsh_base::popover`), [`Toast`] (`nsh_base::toast`),
+//! [`ToastStack`] (`nsh_base::toast_stack`), and [`Tooltip`] (with
+//! [`Tooltip::hint`] backed by `nsh_base::tooltip`).
 
 use std::rc::Rc;
 
+pub use nsh_base::{Anchor, ToastManager, ToastMotion, ToastOptions};
 use nsh_base::{
-    PopoverEvent, TooltipElement, button as base_button, dialog, popover, toast,
-    tooltip as base_tooltip,
+    PopoverEvent, TooltipElement, dialog, popover, toast, toast_stack, tooltip as base_tooltip,
 };
 use nsh_core::prelude::*;
 
 use crate::badge::{DotTone, StatusDot};
-use crate::theme::theme;
-
-fn floating_shadows() -> [BoxShadow; 2] {
-    [
-        BoxShadow {
-            offset_x: px(0.0),
-            offset_y: px(1.0),
-            blur: px(0.0),
-            spread: px(0.0),
-            color: rgba(0xFFFFFF18).to_packed(),
-            inset: true,
-        },
-        BoxShadow {
-            offset_x: px(0.0),
-            offset_y: px(12.0),
-            blur: px(32.0),
-            spread: px(0.0),
-            color: rgba(0x14151822).to_packed(),
-            inset: false,
-        },
-    ]
-}
+use crate::theme::{Theme, theme};
 
 /// Focus-locked modal [`ModalDialog`] (`10px` radius, machined rim, calm scrim)
 /// backed by [`nsh_base::dialog`].
@@ -151,7 +131,7 @@ impl IntoElement for ModalDialog {
                     .bg(move || theme().colors.surface_raised)
                     .border_1()
                     .border_color(move || theme().colors.border)
-                    .shadow(floating_shadows())
+                    .shadow(Theme::dialog_shadows())
                     .bind_opacity(&progress)
                     .bind_scale(&panel_scale)
                     .bind_translate_y(&panel_lift);
@@ -203,7 +183,7 @@ impl IntoElement for ModalDialog {
                 let backdrop = view()
                     .absolute()
                     .inset_0()
-                    .bg(AdaptiveColor::new(rgba(0x1415183D), rgba(0x000000A6)))
+                    .bg(Theme::scrim())
                     .bind_opacity(&progress)
                     .on_press(move || open.set(false));
 
@@ -229,159 +209,99 @@ impl IntoElement for ModalDialog {
     }
 }
 
-/// One action or separator inside a [`PopoverMenu`] or [`crate::context_menu::ContextMenu`].
-pub enum MenuItem {
-    Action {
-        label: SharedString,
-        shortcut: Option<SharedString>,
-        destructive: bool,
-        on_select: Rc<dyn Fn()>,
-    },
-    Separator,
+/// Anchored floating surface (`10px` radius, machined rim) backed by
+/// [`nsh_base::Popover`]. For dropdown action menus, use [`crate::menu::Menu`].
+pub struct Popover {
+    open: Option<Signal<bool>>,
+    trigger: Option<AnyElement>,
+    anchor: Option<ElementRef>,
+    placement: Placement,
+    align: Align,
+    width: Option<f32>,
+    content: Rc<dyn Fn() -> AnyElement>,
 }
 
-impl MenuItem {
-    pub fn action(label: impl Into<SharedString>, on_select: impl Fn() + 'static) -> Self {
-        Self::Action {
-            label: label.into(),
-            shortcut: None,
-            destructive: false,
-            on_select: Rc::new(on_select),
-        }
-    }
-
-    pub fn shortcut(mut self, key: impl Into<SharedString>) -> Self {
-        if let Self::Action { shortcut, .. } = &mut self {
-            *shortcut = Some(key.into());
-        }
-        self
-    }
-
-    pub fn destructive(mut self) -> Self {
-        if let Self::Action { destructive, .. } = &mut self {
-            *destructive = true;
-        }
-        self
-    }
-}
-
-/// Concentric floating dropdown menu (`6px` items + `4px` padding = `10px` tray)
-/// backed by [`nsh_base::Popover`] anchored to an [`ElementRef`].
-pub struct PopoverMenu {
-    open: Signal<bool>,
-    anchor: ElementRef,
-    items: Vec<MenuItem>,
-}
-
-impl PopoverMenu {
-    pub fn new(open: Signal<bool>, anchor: ElementRef, items: Vec<MenuItem>) -> Self {
+impl Popover {
+    pub fn new<E: IntoElement>(
+        trigger: impl IntoElement,
+        content: impl Fn() -> E + 'static,
+    ) -> Self {
         Self {
-            open,
-            anchor,
-            items,
+            open: None,
+            trigger: Some(trigger.into_element()),
+            anchor: None,
+            placement: Placement::Bottom,
+            align: Align::Start,
+            width: None,
+            content: Rc::new(move || content().into_element()),
         }
+    }
+
+    pub fn anchored<E: IntoElement>(
+        open: Signal<bool>,
+        anchor: ElementRef,
+        content: impl Fn() -> E + 'static,
+    ) -> Self {
+        Self {
+            open: Some(open),
+            trigger: None,
+            anchor: Some(anchor),
+            placement: Placement::Bottom,
+            align: Align::Start,
+            width: None,
+            content: Rc::new(move || content().into_element()),
+        }
+    }
+
+    pub fn open(mut self, open: Signal<bool>) -> Self {
+        self.open = Some(open);
+        self
+    }
+
+    pub fn placement(mut self, placement: Placement) -> Self {
+        self.placement = placement;
+        self
+    }
+
+    pub fn align(mut self, align: Align) -> Self {
+        self.align = align;
+        self
+    }
+
+    pub fn width(mut self, width: f32) -> Self {
+        self.width = Some(width);
+        self
     }
 }
 
-impl IntoElement for PopoverMenu {
+impl IntoElement for Popover {
     fn into_element(self) -> AnyElement {
-        let open = self.open;
-        let anchor = self.anchor;
+        let width = self.width;
+        let content = (self.content)();
 
-        let mut tray = view()
-            .role(AccessibilityRole::Menu)
-            .flex_col()
-            .w_full()
-            .gap(px(2.0));
-
-        for item in self.items {
-            match item {
-                MenuItem::Separator => {
-                    tray = tray.child(
-                        view()
-                            .h(px(1.0))
-                            .mx(px(6.0))
-                            .my(px(4.0))
-                            .bg(move || theme().colors.border_subtle),
-                    );
-                }
-                MenuItem::Action {
-                    label,
-                    shortcut,
-                    destructive,
-                    on_select,
-                } => {
-                    let mut row = base_button()
-                        .role(Some(AccessibilityRole::Menuitem))
-                        .accessibility_label(Some(label.clone()))
-                        .on_press(move || {
-                            open.set(false);
-                            on_select();
-                        })
-                        .flex_row()
-                        .items_center()
-                        .justify_between()
-                        .w_full()
-                        .h(px(32.0))
-                        .px(px(10.0))
-                        .rounded(move || theme().radii.sm)
-                        .cursor(Cursor::Pointer)
-                        .hover(|s| s.bg(move || theme().colors.surface_sunken))
-                        .focus_visible(|s| {
-                            s.bg(move || theme().colors.surface_sunken)
-                                .ring(px(2.0))
-                                .ring_color(move || theme().colors.accent_halo)
-                        })
-                        .child(
-                            text(label)
-                                .text_size(px(13.0))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(move || {
-                                    let c = theme().colors;
-                                    if destructive {
-                                        c.vermilion
-                                    } else {
-                                        c.on_surface
-                                    }
-                                }),
-                        );
-
-                    if let Some(sc) = shortcut {
-                        row = row.child(
-                            text(sc)
-                                .text_size(px(11.0))
-                                .font_family(move || theme().typography.font_mono)
-                                .text_color(move || theme().colors.on_surface_muted),
-                        );
-                    }
-                    tray = tray.child(row);
-                }
-            }
-        }
-
-        popover()
-            .open(move || Some(open.get()))
-            .on_open_change(move |ev: &PopoverEvent| {
-                if let PopoverEvent::OpenChange(next, _) = *ev {
-                    open.set(next);
-                }
-            })
-            .anchor(anchor)
+        let mut el = popover()
+            .placement(self.placement)
+            .align(self.align)
             .offset(px(6.0))
-            .popup_style(|s| {
-                s.flex_col()
-                    .w(px(248.0))
-                    .p(px(4.0))
+            .popup_style(move |s| {
+                let s = s
+                    .flex_col()
+                    .p(px(14.0))
                     .rounded(move || theme().radii.lg)
                     .bg(move || theme().colors.surface_raised)
                     .border_1()
                     .border_color(move || theme().colors.border)
-                    .shadow(floating_shadows())
+                    .shadow(Theme::floating_shadows())
                     .opacity(1.0)
                     .scale(1.0)
                     .translate_y(px(0.0))
                     .transition_all()
-                    .duration(move || theme().motion.popover_enter_ms)
+                    .duration(move || theme().motion.popover_enter_ms);
+                if let Some(w) = width {
+                    s.w(px(w))
+                } else {
+                    s
+                }
             })
             .popup_starting_style(|s| s.opacity(0.0).scale(0.97).translate_y(px(-4.0)))
             .popup_ending_style(|s| {
@@ -390,8 +310,25 @@ impl IntoElement for PopoverMenu {
                     .translate_y(px(-4.0))
                     .duration(move || theme().motion.state_change_ms)
             })
-            .child(tray)
-            .into_element()
+            .child(content);
+
+        if let Some(open) = self.open {
+            el = el
+                .open(move || Some(open.get()))
+                .on_open_change(move |ev: &PopoverEvent| {
+                    if let PopoverEvent::OpenChange(next, _) = *ev {
+                        open.set(next);
+                    }
+                });
+        }
+        if let Some(trigger) = self.trigger {
+            el = el.trigger(trigger);
+        }
+        if let Some(anchor) = self.anchor {
+            el = el.anchor(anchor);
+        }
+
+        el.into_element()
     }
 }
 
@@ -475,7 +412,7 @@ impl IntoElement for Toast {
             .bg(move || theme().colors.surface_raised)
             .border_1()
             .border_color(move || theme().colors.border)
-            .shadow(crate::theme::Theme::card_shadows())
+            .shadow(Theme::card_shadows())
             .child(
                 view()
                     .flex_row()
@@ -504,6 +441,69 @@ impl IntoElement for Toast {
     }
 }
 
+/// Stacked toast host backed by [`nsh_base::ToastStack`] (hover-to-expand,
+/// Escape-to-dismiss-newest, and viewport edge anchoring).
+pub struct ToastStack {
+    placement: Anchor,
+    width: f32,
+    items: Vec<Toast>,
+    on_cancel: Option<Rc<dyn Fn()>>,
+}
+
+impl Default for ToastStack {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl ToastStack {
+    pub fn new() -> Self {
+        Self {
+            placement: Anchor::BottomRight,
+            width: 340.0,
+            items: Vec::new(),
+            on_cancel: None,
+        }
+    }
+
+    pub fn placement(mut self, placement: Anchor) -> Self {
+        self.placement = placement;
+        self
+    }
+
+    pub fn width(mut self, width: f32) -> Self {
+        self.width = width.max(220.0);
+        self
+    }
+
+    pub fn toast(mut self, item: Toast) -> Self {
+        self.items.push(item);
+        self
+    }
+
+    pub fn on_cancel(mut self, handler: impl Fn() + 'static) -> Self {
+        self.on_cancel = Some(Rc::new(handler));
+        self
+    }
+}
+
+impl IntoElement for ToastStack {
+    fn into_element(self) -> AnyElement {
+        let mut stack = toast_stack()
+            .placement(self.placement)
+            .w(px(self.width));
+
+        if let Some(cb) = self.on_cancel {
+            stack = stack.on_cancel(move |_: &()| cb());
+        }
+        for item in self.items {
+            stack = stack.child(item);
+        }
+
+        stack.into_element()
+    }
+}
+
 /// Inverted high-contrast tooltip capsule (`6px` radius).
 ///
 /// Can be mounted inline as a specimen element (`IntoElement`) or attached to any
@@ -528,7 +528,7 @@ impl Tooltip {
             .py(px(6.0))
             .rounded(move || theme().radii.sm)
             .bg(move || theme().colors.tooltip_bg)
-            .shadow(floating_shadows())
+            .shadow(Theme::floating_shadows())
             .opacity(1.0)
             .scale(1.0)
             .transition_all()
@@ -558,7 +558,7 @@ impl IntoElement for Tooltip {
             .py(px(6.0))
             .rounded(move || theme().radii.sm)
             .bg(move || theme().colors.tooltip_bg)
-            .shadow(floating_shadows())
+            .shadow(Theme::floating_shadows())
             .child(
                 text(self.label)
                     .text_size(px(12.0))

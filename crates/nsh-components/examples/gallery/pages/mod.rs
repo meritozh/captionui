@@ -1,4 +1,5 @@
 pub mod data;
+pub mod extended;
 pub mod feedback;
 pub mod forms;
 pub mod foundations;
@@ -14,6 +15,8 @@ pub enum DocId {
     // Actions
     Button,
     IconButton,
+    Link,
+    Toggle,
     Toolbar,
     // Forms
     TextInput,
@@ -22,11 +25,15 @@ pub enum DocId {
     NumberInput,
     OtpInput,
     Select,
+    Combobox,
     Checkbox,
     Switch,
     RadioGroup,
     Slider,
     Calendar,
+    TimeField,
+    ColorPicker,
+    EmojiPicker,
     FileDropZone,
     // Navigation
     Tabs,
@@ -37,6 +44,13 @@ pub enum DocId {
     AppShell,
     // Data & Display
     Table,
+    DataTable,
+    TextView,
+    Editor,
+    DiffView,
+    RichEditor,
+    Terminal,
+    Carousel,
     Card,
     PigmentPlate,
     Divider,
@@ -48,7 +62,6 @@ pub enum DocId {
     // Feedback
     Badge,
     StatusDot,
-    Chip,
     Avatar,
     Callout,
     Toast,
@@ -58,14 +71,20 @@ pub enum DocId {
     EmptyState,
     Kbd,
     // Overlays & Layout
-    ModalDialog,
-    Drawer,
-    PopoverMenu,
+    Dialog,
+    AlertDialog,
+    Sheet,
+    Popover,
+    Menu,
     ContextMenu,
     CommandPalette,
     HoverCard,
     Accordion,
-    SplitPane,
+    Collapsible,
+    Resizable,
+    SplitView,
+    DockArea,
+    Chrome,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -91,7 +110,9 @@ pub const CATALOG: &[DocEntry] = &[
     // Actions
     DocEntry { id: DocId::Button, category: "ACTIONS", name: "Button", keywords: "ink accent secondary ghost destructive" },
     DocEntry { id: DocId::IconButton, category: "ACTIONS", name: "IconButton", keywords: "icon square action" },
-    DocEntry { id: DocId::Toolbar, category: "ACTIONS", name: "ButtonGroup & Toolbar", keywords: "group bar actions" },
+    DocEntry { id: DocId::Link, category: "ACTIONS", name: "Link", keywords: "link href url navigation" },
+    DocEntry { id: DocId::Toggle, category: "ACTIONS", name: "Toggle & ToggleGroup", keywords: "toggle group pressed roving" },
+    DocEntry { id: DocId::Toolbar, category: "ACTIONS", name: "Toolbar & ToolbarGroup", keywords: "group bar actions" },
     // Forms
     DocEntry { id: DocId::TextInput, category: "FORMS", name: "TextInput", keywords: "input text field form error" },
     DocEntry { id: DocId::TextArea, category: "FORMS", name: "TextArea", keywords: "multiline notes input" },
@@ -99,11 +120,15 @@ pub const CATALOG: &[DocEntry] = &[
     DocEntry { id: DocId::NumberInput, category: "FORMS", name: "NumberInput", keywords: "stepper numeric counter" },
     DocEntry { id: DocId::OtpInput, category: "FORMS", name: "OtpInput", keywords: "pin verification code" },
     DocEntry { id: DocId::Select, category: "FORMS", name: "Select", keywords: "dropdown picker options" },
+    DocEntry { id: DocId::Combobox, category: "FORMS", name: "Combobox", keywords: "searchable autocomplete dropdown" },
     DocEntry { id: DocId::Checkbox, category: "FORMS", name: "Checkbox", keywords: "check boolean toggle" },
     DocEntry { id: DocId::Switch, category: "FORMS", name: "Switch", keywords: "toggle boolean pill" },
     DocEntry { id: DocId::RadioGroup, category: "FORMS", name: "RadioGroup", keywords: "radio choice single" },
     DocEntry { id: DocId::Slider, category: "FORMS", name: "Slider", keywords: "range ruler ticks drag" },
     DocEntry { id: DocId::Calendar, category: "FORMS", name: "Calendar & DatePicker", keywords: "date month picker" },
+    DocEntry { id: DocId::TimeField, category: "FORMS", name: "TimeField", keywords: "time clock hours minutes" },
+    DocEntry { id: DocId::ColorPicker, category: "FORMS", name: "ColorPicker", keywords: "color hue alpha swatch eyedropper" },
+    DocEntry { id: DocId::EmojiPicker, category: "FORMS", name: "EmojiPicker", keywords: "emoji search picker" },
     DocEntry { id: DocId::FileDropZone, category: "FORMS", name: "FileDropZone", keywords: "upload drop drag files" },
     // Navigation
     DocEntry { id: DocId::Tabs, category: "NAVIGATION", name: "Tabs", keywords: "tab underline navigation" },
@@ -113,7 +138,14 @@ pub const CATALOG: &[DocEntry] = &[
     DocEntry { id: DocId::Stepper, category: "NAVIGATION", name: "Stepper", keywords: "steps progress wizard" },
     DocEntry { id: DocId::AppShell, category: "NAVIGATION", name: "AppShell", keywords: "sidebar workspace chrome" },
     // Data & Display
-    DocEntry { id: DocId::Table, category: "DATA & DISPLAY", name: "Table", keywords: "data grid rows tabular" },
+    DocEntry { id: DocId::Table, category: "DATA & DISPLAY", name: "Table", keywords: "static semantic table rows" },
+    DocEntry { id: DocId::DataTable, category: "DATA & DISPLAY", name: "DataTable", keywords: "virtualized sortable grid" },
+    DocEntry { id: DocId::TextView, category: "DATA & DISPLAY", name: "TextView", keywords: "markdown html reader" },
+    DocEntry { id: DocId::Editor, category: "DATA & DISPLAY", name: "Editor", keywords: "code editor syntax highlight" },
+    DocEntry { id: DocId::DiffView, category: "DATA & DISPLAY", name: "DiffView", keywords: "diff patch review compare" },
+    DocEntry { id: DocId::RichEditor, category: "DATA & DISPLAY", name: "RichEditor", keywords: "rich text prose editor" },
+    DocEntry { id: DocId::Terminal, category: "DATA & DISPLAY", name: "Terminal", keywords: "terminal vt emulator console" },
+    DocEntry { id: DocId::Carousel, category: "DATA & DISPLAY", name: "Carousel", keywords: "slides carousel swipe" },
     DocEntry { id: DocId::Card, category: "DATA & DISPLAY", name: "Card", keywords: "surface container raised sunken outline" },
     DocEntry { id: DocId::PigmentPlate, category: "DATA & DISPLAY", name: "PigmentPlate", keywords: "plate klein vermilion ink" },
     DocEntry { id: DocId::Divider, category: "DATA & DISPLAY", name: "Divider", keywords: "hairline separator line" },
@@ -125,24 +157,29 @@ pub const CATALOG: &[DocEntry] = &[
     // Feedback
     DocEntry { id: DocId::Badge, category: "FEEDBACK", name: "Badge", keywords: "tag label status seal" },
     DocEntry { id: DocId::StatusDot, category: "FEEDBACK", name: "StatusDot", keywords: "dot indicator pigment" },
-    DocEntry { id: DocId::Chip, category: "FEEDBACK", name: "Chip", keywords: "filter removable tag" },
-    DocEntry { id: DocId::Avatar, category: "FEEDBACK", name: "Avatar", keywords: "monogram initials user" },
+    DocEntry { id: DocId::Avatar, category: "FEEDBACK", name: "Avatar & AvatarGroup", keywords: "monogram initials user group" },
     DocEntry { id: DocId::Callout, category: "FEEDBACK", name: "Callout", keywords: "alert banner notice" },
-    DocEntry { id: DocId::Toast, category: "FEEDBACK", name: "Toast", keywords: "notification feedback" },
+    DocEntry { id: DocId::Toast, category: "FEEDBACK", name: "Toast & ToastStack", keywords: "notification feedback stack" },
     DocEntry { id: DocId::Tooltip, category: "FEEDBACK", name: "Tooltip", keywords: "hint caption" },
     DocEntry { id: DocId::Progress, category: "FEEDBACK", name: "Progress", keywords: "bar determinate loading" },
     DocEntry { id: DocId::Skeleton, category: "FEEDBACK", name: "Skeleton", keywords: "loading placeholder shimmer" },
     DocEntry { id: DocId::EmptyState, category: "FEEDBACK", name: "EmptyState", keywords: "empty zero blank" },
     DocEntry { id: DocId::Kbd, category: "FEEDBACK", name: "Kbd", keywords: "keyboard shortcut keycap" },
     // Overlays & Layout
-    DocEntry { id: DocId::ModalDialog, category: "OVERLAYS & LAYOUT", name: "ModalDialog", keywords: "dialog modal scrim popup" },
-    DocEntry { id: DocId::Drawer, category: "OVERLAYS & LAYOUT", name: "Drawer", keywords: "sheet side panel slide" },
-    DocEntry { id: DocId::PopoverMenu, category: "OVERLAYS & LAYOUT", name: "PopoverMenu", keywords: "menu dropdown popup" },
+    DocEntry { id: DocId::Dialog, category: "OVERLAYS & LAYOUT", name: "Dialog", keywords: "dialog modal scrim popup" },
+    DocEntry { id: DocId::AlertDialog, category: "OVERLAYS & LAYOUT", name: "AlertDialog", keywords: "native alert confirm" },
+    DocEntry { id: DocId::Sheet, category: "OVERLAYS & LAYOUT", name: "Sheet", keywords: "sheet drawer side bottom detents" },
+    DocEntry { id: DocId::Popover, category: "OVERLAYS & LAYOUT", name: "Popover", keywords: "popover anchored floating" },
+    DocEntry { id: DocId::Menu, category: "OVERLAYS & LAYOUT", name: "Menu & MenuButton", keywords: "menu submenu menubar dropdown" },
     DocEntry { id: DocId::ContextMenu, category: "OVERLAYS & LAYOUT", name: "ContextMenu", keywords: "right click menu" },
     DocEntry { id: DocId::CommandPalette, category: "OVERLAYS & LAYOUT", name: "CommandPalette", keywords: "command spotlight search" },
     DocEntry { id: DocId::HoverCard, category: "OVERLAYS & LAYOUT", name: "HoverCard", keywords: "hover preview card" },
     DocEntry { id: DocId::Accordion, category: "OVERLAYS & LAYOUT", name: "Accordion", keywords: "disclosure collapse expand" },
-    DocEntry { id: DocId::SplitPane, category: "OVERLAYS & LAYOUT", name: "SplitPane", keywords: "resizable split divider" },
+    DocEntry { id: DocId::Collapsible, category: "OVERLAYS & LAYOUT", name: "Collapsible", keywords: "collapsible disclosure toggle" },
+    DocEntry { id: DocId::Resizable, category: "OVERLAYS & LAYOUT", name: "ResizablePanelGroup", keywords: "resizable split panels divider" },
+    DocEntry { id: DocId::SplitView, category: "OVERLAYS & LAYOUT", name: "SplitView", keywords: "split view columns master detail" },
+    DocEntry { id: DocId::DockArea, category: "OVERLAYS & LAYOUT", name: "DockArea", keywords: "dock workspace tabs drag" },
+    DocEntry { id: DocId::Chrome, category: "OVERLAYS & LAYOUT", name: "TitleBar & Scrollbar", keywords: "titlebar scrollbar navstack" },
 ];
 
 pub fn render(id: DocId, go_home: impl Fn() + Clone + 'static) -> AnyElement {
@@ -150,6 +187,8 @@ pub fn render(id: DocId, go_home: impl Fn() + Clone + 'static) -> AnyElement {
         DocId::Overview => foundations::overview(go_home),
         DocId::Button => foundations::button(go_home),
         DocId::IconButton => foundations::icon_button(go_home),
+        DocId::Link => extended::link(go_home),
+        DocId::Toggle => extended::toggle(go_home),
         DocId::Toolbar => foundations::toolbar(go_home),
 
         DocId::TextInput => forms::text_input(go_home),
@@ -158,11 +197,15 @@ pub fn render(id: DocId, go_home: impl Fn() + Clone + 'static) -> AnyElement {
         DocId::NumberInput => forms::number_input(go_home),
         DocId::OtpInput => forms::otp_input(go_home),
         DocId::Select => forms::select(go_home),
+        DocId::Combobox => extended::combobox(go_home),
         DocId::Checkbox => forms::checkbox(go_home),
         DocId::Switch => forms::switch(go_home),
         DocId::RadioGroup => forms::radio_group(go_home),
         DocId::Slider => forms::slider(go_home),
         DocId::Calendar => forms::calendar(go_home),
+        DocId::TimeField => extended::time_field(go_home),
+        DocId::ColorPicker => extended::color_picker(go_home),
+        DocId::EmojiPicker => extended::emoji_picker(go_home),
         DocId::FileDropZone => forms::dropzone(go_home),
 
         DocId::Tabs => navigation::tabs(go_home),
@@ -173,6 +216,13 @@ pub fn render(id: DocId, go_home: impl Fn() + Clone + 'static) -> AnyElement {
         DocId::AppShell => navigation::app_shell(go_home),
 
         DocId::Table => data::table(go_home),
+        DocId::DataTable => extended::data_table(go_home),
+        DocId::TextView => extended::text_view(go_home),
+        DocId::Editor => extended::editor(go_home),
+        DocId::DiffView => extended::diff_view(go_home),
+        DocId::RichEditor => extended::rich_editor(go_home),
+        DocId::Terminal => extended::terminal(go_home),
+        DocId::Carousel => extended::carousel(go_home),
         DocId::Card => data::card(go_home),
         DocId::PigmentPlate => data::pigment_plate(go_home),
         DocId::Divider => data::divider(go_home),
@@ -184,7 +234,6 @@ pub fn render(id: DocId, go_home: impl Fn() + Clone + 'static) -> AnyElement {
 
         DocId::Badge => feedback::badge(go_home),
         DocId::StatusDot => feedback::status_dot(go_home),
-        DocId::Chip => feedback::chip(go_home),
         DocId::Avatar => feedback::avatar(go_home),
         DocId::Callout => feedback::callout(go_home),
         DocId::Toast => feedback::toast(go_home),
@@ -194,13 +243,19 @@ pub fn render(id: DocId, go_home: impl Fn() + Clone + 'static) -> AnyElement {
         DocId::EmptyState => feedback::empty_state(go_home),
         DocId::Kbd => feedback::kbd(go_home),
 
-        DocId::ModalDialog => overlays::modal_dialog(go_home),
-        DocId::Drawer => overlays::drawer(go_home),
-        DocId::PopoverMenu => overlays::popover_menu(go_home),
+        DocId::Dialog => overlays::dialog(go_home),
+        DocId::AlertDialog => extended::alert_dialog(go_home),
+        DocId::Sheet => overlays::sheet(go_home),
+        DocId::Popover => extended::popover(go_home),
+        DocId::Menu => extended::menu(go_home),
         DocId::ContextMenu => overlays::context_menu(go_home),
         DocId::CommandPalette => overlays::command_palette(go_home),
         DocId::HoverCard => overlays::hover_card(go_home),
         DocId::Accordion => overlays::accordion(go_home),
-        DocId::SplitPane => overlays::split_pane(go_home),
+        DocId::Collapsible => extended::collapsible(go_home),
+        DocId::Resizable => overlays::resizable(go_home),
+        DocId::SplitView => extended::split_view(go_home),
+        DocId::DockArea => extended::dock_area(go_home),
+        DocId::Chrome => extended::chrome(go_home),
     }
 }

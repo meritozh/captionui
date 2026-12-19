@@ -11,7 +11,7 @@ use nsh_icon::icon;
 use nsh_icon_lucide::Lucide;
 
 use crate::badge::{DotTone, StatusDot};
-use crate::theme::theme;
+use crate::theme::{Theme, theme};
 
 /// One selectable option inside a [`Select`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,24 +37,7 @@ impl SelectOption {
 }
 
 fn dropdown_shadows() -> [BoxShadow; 2] {
-    [
-        BoxShadow {
-            offset_x: px(0.0),
-            offset_y: px(1.0),
-            blur: px(0.0),
-            spread: px(0.0),
-            color: rgba(0xFFFFFF18).to_packed(),
-            inset: true,
-        },
-        BoxShadow {
-            offset_x: px(0.0),
-            offset_y: px(10.0),
-            blur: px(28.0),
-            spread: px(0.0),
-            color: rgba(0x14151822).to_packed(),
-            inset: false,
-        },
-    ]
+    Theme::floating_shadows()
 }
 
 /// Styled dropdown selector bound to a reactive `Signal<usize>` option index.

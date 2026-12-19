@@ -49,6 +49,8 @@ impl TableColumn {
 pub struct Table {
     columns: Vec<TableColumn>,
     rows: Vec<Vec<AnyElement>>,
+    footer_rows: Vec<Vec<AnyElement>>,
+    caption: Option<SharedString>,
     selected: Option<Signal<usize>>,
 }
 
@@ -57,6 +59,8 @@ impl Table {
         Self {
             columns,
             rows: Vec::new(),
+            footer_rows: Vec::new(),
+            caption: None,
             selected: None,
         }
     }
@@ -67,9 +71,21 @@ impl Table {
         self
     }
 
+    /// Optional semantic caption below the table (`nsh_base::table_caption`).
+    pub fn caption(mut self, caption: impl Into<SharedString>) -> Self {
+        self.caption = Some(caption.into());
+        self
+    }
+
     /// Append one row of elements matching the columns.
     pub fn row(mut self, cells: Vec<AnyElement>) -> Self {
         self.rows.push(cells);
+        self
+    }
+
+    /// Append a semantic footer summary row (`nsh_base::table_footer`).
+    pub fn footer_row(mut self, cells: Vec<AnyElement>) -> Self {
+        self.footer_rows.push(cells);
         self
     }
 
@@ -203,7 +219,7 @@ impl IntoElement for Table {
             body = body.child(nsh_base::table_row().w_full().child(inner));
         }
 
-        nsh_base::table()
+        let mut table = nsh_base::table()
             .flex_col()
             .w_full()
             .overflow_hidden()
@@ -213,7 +229,56 @@ impl IntoElement for Table {
             .border_color(move || theme().colors.border)
             .shadow(Theme::card_shadows())
             .child(nsh_base::table_header().w_full().child(header_row))
-            .child(body)
-            .into_element()
+            .child(body);
+
+        if !self.footer_rows.is_empty() {
+            let mut footer = nsh_base::table_footer()
+                .flex_col()
+                .w_full()
+                .bg(move || theme().colors.surface_sunken)
+                .border_t_1()
+                .border_color(move || theme().colors.border);
+            for cells in self.footer_rows {
+                let mut frow = view()
+                    .flex_row()
+                    .items_center()
+                    .w_full()
+                    .px(px(16.0))
+                    .py(px(10.0))
+                    .gap(px(16.0));
+                for (col_idx, cell_el) in cells.into_iter().enumerate() {
+                    let col = columns.get(col_idx);
+                    let mut cell = nsh_base::table_cell().flex_row().items_center();
+                    cell = match col.and_then(|c| c.width) {
+                        Some(w) => cell.w(px(w)),
+                        None => cell.flex_1(),
+                    };
+                    if col.is_some_and(|c| c.align == TableAlign::Right) {
+                        cell = cell.justify_end();
+                    }
+                    frow = frow.child(cell.child(cell_el));
+                }
+                footer = footer.child(nsh_base::table_row().w_full().child(frow));
+            }
+            table = table.child(footer);
+        }
+
+        if let Some(caption) = self.caption {
+            table = table.child(
+                nsh_base::table_caption()
+                    .w_full()
+                    .px(px(16.0))
+                    .py(px(8.0))
+                    .border_t_1()
+                    .border_color(move || theme().colors.border_subtle)
+                    .child(
+                        text(caption)
+                            .text_size(px(11.5))
+                            .text_color(move || theme().colors.on_surface_muted),
+                    ),
+            );
+        }
+
+        table.into_element()
     }
 }

@@ -55,7 +55,7 @@ impl IntoElement for OtpInput {
             .accessibility_label(a11y_label)
             .group_style(|s| s.flex_row().items_center().gap(px(8.0)))
             .cell_class(Some(SharedString::new_static(
-                "focus:border-[1.5px] focus:ring-[3px]",
+                "focus:border-[1.5px] focus:border-ring focus:ring-[3px] focus:ring-ring/25",
             )))
             .cell_style(|s| {
                 s.w(px(40.0))

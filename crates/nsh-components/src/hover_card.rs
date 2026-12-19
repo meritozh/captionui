@@ -7,27 +7,10 @@ use std::rc::Rc;
 use nsh_base::hover_card;
 use nsh_core::prelude::*;
 
-use crate::theme::theme;
+use crate::theme::{Theme, theme};
 
 fn hover_shadows() -> [BoxShadow; 2] {
-    [
-        BoxShadow {
-            offset_x: px(0.0),
-            offset_y: px(1.0),
-            blur: px(0.0),
-            spread: px(0.0),
-            color: rgba(0xFFFFFF18).to_packed(),
-            inset: true,
-        },
-        BoxShadow {
-            offset_x: px(0.0),
-            offset_y: px(10.0),
-            blur: px(28.0),
-            spread: px(0.0),
-            color: rgba(0x14151822).to_packed(),
-            inset: false,
-        },
-    ]
+    Theme::floating_shadows()
 }
 
 /// Floating preview card shown while hovering its trigger.

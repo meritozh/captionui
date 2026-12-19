@@ -58,51 +58,6 @@ StatusDot::new(DotTone::Vermilion).size(6.0)"#),
     )
 }
 
-pub fn chip(go_home: impl Fn() + 'static) -> AnyElement {
-    let a = signal(true);
-    let b = signal(true);
-    let c = signal(false);
-    let removed = signal(false);
-
-    doc_page(
-        "FEEDBACK",
-        "Chip",
-        "26px / 4px 紧凑筛选与可移除标签，选中态切为碳墨反白。",
-        go_home,
-        vec![
-            specimen(
-                "Toggleable & Removable Variants",
-                "FILTER CHIPS · DOT · REMOVABLE",
-                view()
-                    .flex_row()
-                    .items_center()
-                    .gap(px(10.0))
-                    .child(Chip::new("Porcelain").selected(a).dot(DotTone::Accent))
-                    .child(Chip::new("Native NSH").selected(b))
-                    .child(Chip::new("WCAG AA").selected(c))
-                    .child(dynamic(move || {
-                        if removed.get() {
-                            Button::new("恢复已移除标签")
-                                .variant(ButtonVariant::Ghost)
-                                .size(ButtonSize::Sm)
-                                .on_press(move || removed.set(false))
-                                .into_element()
-                        } else {
-                            Chip::new("点击 × 移除")
-                                .dot(DotTone::Gold)
-                                .on_remove(move || removed.set(true))
-                                .into_element()
-                        }
-                    })),
-            ),
-            usage(r#"let active = signal(true);
-Chip::new("Porcelain")
-    .selected(active)
-    .dot(DotTone::Accent)"#),
-        ],
-    )
-}
-
 pub fn avatar(go_home: impl Fn() + 'static) -> AnyElement {
     doc_page(
         "FEEDBACK",
@@ -122,7 +77,17 @@ pub fn avatar(go_home: impl Fn() + 'static) -> AnyElement {
                     .child(labeled("Lg · 40px", Avatar::new("YK").size(AvatarSize::Lg)))
                     .child(labeled("Online", Avatar::new("PM").status(DotTone::Success)))
                     .child(labeled("Active", Avatar::new("LE").status(DotTone::Accent)))
-                    .child(labeled("Alert", Avatar::new("NO").status(DotTone::Vermilion))),
+                    .child(labeled("Alert", Avatar::new("NO").status(DotTone::Vermilion)))
+                    .child(labeled(
+                        "AvatarGroup",
+                        AvatarGroup::new(vec![
+                            Avatar::new("LM"),
+                            Avatar::new("NY"),
+                            Avatar::new("YK"),
+                            Avatar::new("PM"),
+                            Avatar::new("LE"),
+                        ]),
+                    )),
             ),
             usage(r#"Avatar::new("YK")
     .size(AvatarSize::Md)

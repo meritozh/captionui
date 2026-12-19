@@ -3,7 +3,7 @@ use nsh_core::prelude::*;
 
 use crate::doc::{doc_page, open_specimen, specimen, usage};
 
-pub fn modal_dialog(go_home: impl Fn() + 'static) -> AnyElement {
+pub fn dialog(go_home: impl Fn() + 'static) -> AnyElement {
     let open_form = signal(false);
     let open_danger = signal(false);
     let preset_name = signal("Monograph · Porcelain".to_owned());
@@ -11,7 +11,7 @@ pub fn modal_dialog(go_home: impl Fn() + 'static) -> AnyElement {
 
     let page = doc_page(
         "OVERLAYS & LAYOUT",
-        "ModalDialog",
+        "Dialog",
         "聚焦锁定弹窗：背景蒙层保持静止纯透明度淡入淡出，面板独立以 220ms/140ms 微缩落位，Escape 与遮罩点击均可流畅退场。",
         go_home,
         vec![
@@ -75,28 +75,30 @@ ModalDialog::new(open, "创建主题预设")
         .into_element()
 }
 
-pub fn drawer(go_home: impl Fn() + 'static) -> AnyElement {
+pub fn sheet(go_home: impl Fn() + 'static) -> AnyElement {
     let open_r = signal(false);
     let open_l = signal(false);
+    let open_b = signal(false);
     let pad = signal(16.0f64);
 
     let page = doc_page(
         "OVERLAYS & LAYOUT",
-        "Drawer",
-        "左右侧边抽屉：静止蒙层淡入淡出 + 侧边面板 220ms 指数减速水平滑入，适合参数检查器与二级导航。",
+        "Sheet",
+        "基于 nsh_base::Sheet 的边缘滑出面板：支持右侧、左侧与底部弹出，静止蒙层淡入淡出。",
         go_home,
         vec![
             specimen(
                 "Sides",
-                "DRAWERSIDE::RIGHT · DRAWERSIDE::LEFT",
+                "SHEETSIDE::RIGHT · SHEETSIDE::LEFT · SHEETSIDE::BOTTOM",
                 view()
                     .flex_row()
                     .gap(px(10.0))
-                    .child(Button::new("右侧检查器抽屉").variant(ButtonVariant::Ink).on_press(move || open_r.set(true)))
-                    .child(Button::new("左侧导航抽屉").variant(ButtonVariant::Secondary).on_press(move || open_l.set(true))),
+                    .child(Button::new("右侧检查器").variant(ButtonVariant::Ink).on_press(move || open_r.set(true)))
+                    .child(Button::new("左侧导航").variant(ButtonVariant::Secondary).on_press(move || open_l.set(true)))
+                    .child(Button::new("底部面板").variant(ButtonVariant::Secondary).on_press(move || open_b.set(true))),
             ),
-            usage(r#"Drawer::new(open, "参数检查器")
-    .side(DrawerSide::Right)
+            usage(r#"Sheet::new(open, "参数检查器")
+    .side(SheetSide::Right)
     .width(380.0)
     .child(move || NumberInput::new(pad).label("内边距"))"#),
         ],
@@ -106,79 +108,38 @@ pub fn drawer(go_home: impl Fn() + 'static) -> AnyElement {
         .w_full()
         .child(page)
         .child(
-            Drawer::new(open_r, "右侧参数检查器")
-                .side(DrawerSide::Right)
-                .eyebrow("DRAWERSIDE::RIGHT")
+            Sheet::new(open_r, "右侧参数检查器")
+                .side(SheetSide::Right)
+                .eyebrow("SHEETSIDE::RIGHT")
                 .description("背景蒙层静止淡入淡出，面板平稳滑入。")
                 .child(move || NumberInput::new(pad).label("内边距").range(4.0, 48.0).step(4.0).unit(" px"))
-                .footer_action(move || Button::new("关闭").variant(ButtonVariant::Secondary).on_press(move || open_r.set(false)))
-                .footer_action(move || Button::new("应用").variant(ButtonVariant::Ink).on_press(move || open_r.set(false))),
+                .footer(move || Button::new("关闭").variant(ButtonVariant::Secondary).on_press(move || open_r.set(false)))
+                .footer(move || Button::new("应用").variant(ButtonVariant::Ink).on_press(move || open_r.set(false))),
         )
         .child(
-            Drawer::new(open_l, "左侧导航抽屉")
-                .side(DrawerSide::Left)
+            Sheet::new(open_l, "左侧导航面板")
+                .side(SheetSide::Left)
                 .width(300.0)
-                .eyebrow("DRAWERSIDE::LEFT")
+                .eyebrow("SHEETSIDE::LEFT")
                 .child(|| {
                     ListView::new()
                         .row(ListRow::new("工作区概览").trailing(StatusDot::new(DotTone::Accent)))
                         .row(ListRow::new("令牌审计").trailing(Badge::new("PASS").variant(BadgeVariant::Success)))
                 })
-                .footer_action(move || Button::new("关闭").variant(ButtonVariant::Secondary).on_press(move || open_l.set(false))),
+                .footer(move || Button::new("关闭").variant(ButtonVariant::Secondary).on_press(move || open_l.set(false))),
+        )
+        .child(
+            Sheet::new(open_b, "底部操作面板")
+                .side(SheetSide::Bottom)
+                .eyebrow("SHEETSIDE::BOTTOM")
+                .child(|| {
+                    text("底部 Sheet 默认显示抓手条并支持下滑关闭。")
+                        .text_size(px(13.0))
+                        .text_color(move || theme().colors.on_surface_secondary)
+                })
+                .footer(move || Button::new("完成").variant(ButtonVariant::Ink).on_press(move || open_b.set(false))),
         )
         .into_element()
-}
-
-pub fn popover_menu(go_home: impl Fn() + 'static) -> AnyElement {
-    let open = signal(false);
-    let anchor = element_ref();
-    let status = signal("点击触发按钮打开同心下拉菜单".to_owned());
-
-    doc_page(
-        "OVERLAYS & LAYOUT",
-        "PopoverMenu",
-        "锚定触发器的同心圆角下拉菜单（6px 菜单项 + 4px 托盘内边距 = 10px 外框），带快捷键提示与朱砂危险项。",
-        go_home,
-        vec![
-            specimen(
-                "Anchored Menu",
-                "CONCENTRIC 10PX TRAY · 150MS FADE",
-                view()
-                    .flex_row()
-                    .items_center()
-                    .justify_between()
-                    .child(
-                        view().element_ref(&anchor).child(
-                            Button::new("打开操作菜单")
-                                .variant(ButtonVariant::Secondary)
-                                .trailing_icon(Lucide::ChevronDown)
-                                .on_press(move || open.set(!open.get_untracked())),
-                        ),
-                    )
-                    .child(
-                        text(move || SharedString::from(status.get()))
-                            .text_size(px(12.0))
-                            .font_family(move || theme().typography.font_mono)
-                            .text_color(move || theme().colors.on_surface_muted),
-                    )
-                    .child(PopoverMenu::new(
-                        open,
-                        anchor,
-                        vec![
-                            MenuItem::action("导出 DESIGN.md", move || status.set("触发 -> 导出 DESIGN.md".to_owned())).shortcut("⌘E"),
-                            MenuItem::action("复制组件代码", move || status.set("触发 -> 复制组件代码".to_owned())).shortcut("⌘C"),
-                            MenuItem::Separator,
-                            MenuItem::action("删除当前快照", move || status.set("触发 -> 删除快照".to_owned())).shortcut("⌫").destructive(),
-                        ],
-                    )),
-            ),
-            usage(r#"PopoverMenu::new(open, anchor, vec![
-    MenuItem::action("导出", || {}).shortcut("⌘E"),
-    MenuItem::Separator,
-    MenuItem::action("删除", || {}).destructive(),
-])"#),
-        ],
-    )
 }
 
 pub fn context_menu(go_home: impl Fn() + 'static) -> AnyElement {
@@ -385,51 +346,54 @@ Accordion::new(vec![
     )
 }
 
-pub fn split_pane(go_home: impl Fn() + 'static) -> AnyElement {
-    let ratio = signal(0.38f32);
-
+pub fn resizable(go_home: impl Fn() + 'static) -> AnyElement {
     doc_page(
         "OVERLAYS & LAYOUT",
-        "SplitPane",
-        "可拖拽水平分栏容器：1px 视觉发丝线配 9px 隐形热区，拖拽时高亮主色并按上下限平滑缩放。",
+        "ResizablePanelGroup",
+        "基于 nsh_base::ResizablePanelGroup / ResizablePanel 的可拖拽多栏容器，支持双击重置与键盘调节。",
         go_home,
         vec![
             open_specimen(
-                "Draggable Split View",
-                "DRAG CENTER 1PX HAIRLINE",
-                SplitPane::new(
-                    ratio,
-                    view().flex_col().p(px(18.0)).gap(px(10.0)).child(
-                        text("LEFT PANE")
-                            .text_size(px(10.0))
-                            .font_family(move || theme().typography.font_mono)
-                            .text_color(move || theme().colors.on_surface_muted),
-                    ).child(
-                        PropertyList::new()
-                            .entry("Min Ratio", "20%")
-                            .entry("Max Ratio", "80%")
-                            .entry("Handle", "1px / 9px hit"),
+                "Draggable Resizable Panels",
+                "1PX HAIRLINE · DOUBLE-CLICK RESET",
+                ResizablePanelGroup::horizontal()
+                    .height(210.0)
+                    .panel(
+                        ResizablePanel::new(
+                            view().flex_col().p(px(18.0)).gap(px(10.0)).child(
+                                text("LEFT PANEL")
+                                    .text_size(px(10.0))
+                                    .font_family(move || theme().typography.font_mono)
+                                    .text_color(move || theme().colors.on_surface_muted),
+                            ).child(
+                                PropertyList::new()
+                                    .entry("Min Size", "160 px")
+                                    .entry("Handle", "1px hairline"),
+                            ),
+                        )
+                        .size(260.0)
+                        .min_size(160.0),
+                    )
+                    .panel(
+                        ResizablePanel::new(
+                            view().flex_col().p(px(18.0)).gap(px(10.0)).child(
+                                text("RIGHT PANEL")
+                                    .text_size(px(10.0))
+                                    .font_family(move || theme().typography.font_mono)
+                                    .text_color(move || theme().colors.on_surface_muted),
+                            ).child(
+                                text("拖动中间分隔线实时调节宽度，双击分隔线恢复默认。")
+                                    .text_size(px(13.0))
+                                    .text_color(move || theme().colors.on_surface_secondary),
+                            ),
+                        )
+                        .min_size(180.0),
                     ),
-                    view().flex_col().p(px(18.0)).gap(px(10.0)).child(
-                        text("RIGHT PANE")
-                            .text_size(px(10.0))
-                            .font_family(move || theme().typography.font_mono)
-                            .text_color(move || theme().colors.on_surface_muted),
-                    ).child(
-                        text(move || SharedString::from(format!("当前左栏占比：{:.0}%（拖动中间竖线调整）", ratio.get() * 100.0)))
-                            .text_size(px(13.0))
-                            .font_family(move || theme().typography.font_mono)
-                            .tabular_nums()
-                            .text_color(move || theme().colors.on_surface_secondary),
-                    ),
-                )
-                .bounds(0.22, 0.78)
-                .height(210.0),
             ),
-            usage(r#"let ratio = signal(0.4);
-SplitPane::new(ratio, left_view, right_view)
-    .bounds(0.2, 0.8)
-    .height(240.0)"#),
+            usage(r#"ResizablePanelGroup::horizontal()
+    .height(240.0)
+    .panel(ResizablePanel::new(left_view).size(260.0))
+    .panel(ResizablePanel::new(right_view))"#),
         ],
     )
 }

@@ -40,7 +40,7 @@ pub fn table(go_home: impl Fn() + 'static) -> AnyElement {
         Table::numeric_cell("0.21 ms"),
     ])
     .row(vec![
-        Table::text_cell("ModalDialog", true),
+        Table::text_cell("Dialog", true),
         status(DotTone::Success, "就绪"),
         Table::numeric_cell("10 px"),
         Table::numeric_cell("0.32 ms"),

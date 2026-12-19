@@ -11,7 +11,7 @@ use nsh_icon::icon;
 use nsh_icon_lucide::Lucide;
 
 use crate::feedback::Kbd;
-use crate::theme::theme;
+use crate::theme::{Theme, theme};
 
 /// One searchable command entry in a [`CommandPalette`].
 #[derive(Clone)]
@@ -50,24 +50,7 @@ impl CommandItem {
 }
 
 fn palette_shadows() -> [BoxShadow; 2] {
-    [
-        BoxShadow {
-            offset_x: px(0.0),
-            offset_y: px(1.0),
-            blur: px(0.0),
-            spread: px(0.0),
-            color: rgba(0xFFFFFF18).to_packed(),
-            inset: true,
-        },
-        BoxShadow {
-            offset_x: px(0.0),
-            offset_y: px(20.0),
-            blur: px(48.0),
-            spread: px(0.0),
-            color: rgba(0x14151830).to_packed(),
-            inset: false,
-        },
-    ]
+    Theme::dialog_shadows()
 }
 
 /// Filterable command palette overlay following NSH Monograph.
@@ -287,7 +270,7 @@ impl IntoElement for CommandPalette {
                 let backdrop = view()
                     .absolute()
                     .inset_0()
-                    .bg(AdaptiveColor::new(rgba(0x1415183D), rgba(0x000000A6)))
+                    .bg(Theme::scrim())
                     .bind_opacity(&progress)
                     .on_press(move || open.set(false));
 

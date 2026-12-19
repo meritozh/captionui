@@ -135,6 +135,17 @@ impl IntoElement for IconButton {
                         }
                     })
                 })
+                .active(move |s| {
+                    s.bg(move || {
+                        let c = theme().colors;
+                        match variant {
+                            ButtonVariant::Ink => c.ink_action,
+                            ButtonVariant::Accent => c.accent_pressed,
+                            ButtonVariant::Secondary | ButtonVariant::Ghost => c.surface_sunken,
+                            ButtonVariant::Destructive => c.vermilion_hover,
+                        }
+                    })
+                })
                 .focus_visible(|s| {
                     s.border_color(move || theme().colors.accent_text)
                         .ring(px(3.0))
@@ -164,18 +175,19 @@ impl IntoElement for IconButton {
     }
 }
 
-/// Joined horizontal button group sharing outer `6px` corners and 1px hairlines.
-pub struct ButtonGroup {
+/// Joined horizontal toolbar group backed by [`nsh_base::ToolbarGroup`]
+/// sharing outer `6px` corners and 1px hairlines.
+pub struct ToolbarGroup {
     items: Vec<(SharedString, Rc<dyn Fn()>)>,
 }
 
-impl Default for ButtonGroup {
+impl Default for ToolbarGroup {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl ButtonGroup {
+impl ToolbarGroup {
     pub fn new() -> Self {
         Self { items: Vec::new() }
     }
@@ -186,7 +198,7 @@ impl ButtonGroup {
     }
 }
 
-impl IntoElement for ButtonGroup {
+impl IntoElement for ToolbarGroup {
     fn into_element(self) -> AnyElement {
         let len = self.items.len();
         let mut group = nsh_base::toolbar_group()
@@ -208,6 +220,11 @@ impl IntoElement for ButtonGroup {
                 .justify_center()
                 .cursor(Cursor::Pointer)
                 .hover(|s| s.bg(move || theme().colors.surface_hover))
+                .active(|s| s.bg(move || theme().colors.surface_sunken))
+                .focus_visible(|s| {
+                    s.ring(px(3.0))
+                        .ring_color(move || theme().colors.accent_halo)
+                })
                 .on_press(move |_: &()| cb())
                 .child(
                     text(label)

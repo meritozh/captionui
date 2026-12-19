@@ -200,6 +200,13 @@ impl IntoElement for NumberInput {
                 } else {
                     c.border_control
                 }
+            })
+            .when(!disabled, |v| {
+                v.focus_within(|s| {
+                    s.border_color(move || theme().colors.accent_text)
+                        .ring(px(3.0))
+                        .ring_color(move || theme().colors.accent_halo)
+                })
             });
 
         if !unit.is_empty() {

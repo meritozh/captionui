@@ -5,7 +5,7 @@
 //! hairlines, and 2% swappable mineral accent (defaulting to International
 //! Klein Blue `#002FA7`).
 
-use nsh_core::prelude::*;
+use nsh_core::{element::{Style, StyleRefinement}, prelude::*};
 
 use crate::palette::ColorScale;
 
@@ -398,6 +398,67 @@ impl Theme {
         }]
     }
 
+    /// Appearance-safe floating elevation for popovers, menus, tooltips, and hover cards.
+    pub fn floating_shadows() -> [BoxShadow; 2] {
+        [
+            BoxShadow {
+                offset_x: px(0.0),
+                offset_y: px(1.0),
+                blur: px(0.0),
+                spread: px(0.0),
+                color: rgba(0xFFFFFF18).to_packed(),
+                inset: true,
+            },
+            BoxShadow {
+                offset_x: px(0.0),
+                offset_y: px(12.0),
+                blur: px(32.0),
+                spread: px(0.0),
+                color: rgba(0x14151822).to_packed(),
+                inset: false,
+            },
+        ]
+    }
+
+    /// Appearance-safe modal elevation for dialogs and command palettes.
+    pub fn dialog_shadows() -> [BoxShadow; 2] {
+        [
+            BoxShadow {
+                offset_x: px(0.0),
+                offset_y: px(1.0),
+                blur: px(0.0),
+                spread: px(0.0),
+                color: rgba(0xFFFFFF18).to_packed(),
+                inset: true,
+            },
+            BoxShadow {
+                offset_x: px(0.0),
+                offset_y: px(20.0),
+                blur: px(48.0),
+                spread: px(0.0),
+                color: rgba(0x14151830).to_packed(),
+                inset: false,
+            },
+        ]
+    }
+
+    /// Appearance-safe edge elevation for docked sheets.
+    pub fn sheet_shadows() -> [BoxShadow; 1] {
+        [BoxShadow {
+            offset_x: px(0.0),
+            offset_y: px(0.0),
+            blur: px(36.0),
+            spread: px(0.0),
+            color: rgba(0x1415182E).to_packed(),
+            inset: false,
+        }]
+    }
+
+    /// Calm adaptive modal scrim color for dialogs, sheets, and command palettes.
+    pub fn scrim() -> AdaptiveColor {
+        AdaptiveColor::new(rgba(0x1415183D), rgba(0x000000A6))
+    }
+
     /// Soft 3px error halo for invalid inputs.
     pub fn error_halo(&self, is_dark: bool) -> [BoxShadow; 1] {
         let hsla = if is_dark {
@@ -414,6 +475,117 @@ impl Theme {
             inset: false,
         }]
     }
+
+    /// Project this Monograph [`Theme`] into [`nsh_core::element::Tokens`] so
+    /// [`nsh_base::theme()`] consumers (`TextView`, `Editor`, `DiffView`,
+    /// `RichEditor`, `Terminal`, etc.) stay synchronized automatically.
+    pub fn to_core_tokens(&self) -> nsh_core::element::Tokens {
+        let c = &self.colors;
+        let mut tokens = nsh_core::element::Tokens::default();
+        tokens.set_color("background", c.surface);
+        tokens.set_color("foreground", c.on_surface);
+        tokens.set_color("card", c.surface_raised);
+        tokens.set_color("card-foreground", c.on_surface);
+        tokens.set_color("popover", c.surface_raised);
+        tokens.set_color("popover-foreground", c.on_surface);
+        tokens.set_color("primary", c.accent);
+        tokens.set_color("primary-foreground", c.on_accent);
+        tokens.set_color("secondary", c.surface_sunken);
+        tokens.set_color("secondary-foreground", c.on_surface);
+        tokens.set_color("muted", c.surface_sunken);
+        tokens.set_color("muted-foreground", c.on_surface_muted);
+        tokens.set_color("accent", c.surface_hover);
+        tokens.set_color("accent-foreground", c.on_surface);
+        tokens.set_color("destructive", c.vermilion);
+        tokens.set_color("border", c.border);
+        tokens.set_color("input", c.border_control);
+        tokens.set_color("ring", c.accent_text);
+        tokens.set_color("selection", c.accent_halo);
+        tokens.set_color("sidebar", c.surface_sunken);
+        tokens.set_color("sidebar-foreground", c.on_surface);
+        tokens.set_color("sidebar-primary", c.accent);
+        tokens.set_color("sidebar-primary-foreground", c.on_accent);
+        tokens.set_color("sidebar-accent", c.surface_hover);
+        tokens.set_color("sidebar-accent-foreground", c.on_surface);
+        tokens.set_color("sidebar-border", c.border);
+        tokens.set_color("sidebar-ring", c.accent_text);
+        tokens.set_number("radius", self.radii.sm.0);
+        tokens.set_font(
+            nsh_core::element::FONT_SANS,
+            self.typography.font_sans.as_ref(),
+        );
+        tokens.set_font(
+            nsh_core::element::FONT_MONO,
+            self.typography.font_mono.as_ref(),
+        );
+        tokens
+    }
+
+    /// Build a quiet Monograph [`nsh_base::ScrollbarTheme`] matching the active palette.
+    pub fn scrollbar_theme(&self) -> nsh_base::ScrollbarTheme {
+        let thumb_color = self.colors.on_surface_muted.opacity(0.32);
+        let mut motion = nsh_base::ScrollbarMotion::default();
+        motion.idle = 1400.0;
+        motion.enter = self.motion.state_change_ms as f64;
+        motion.exit = self.motion.surface_exit_ms as f64;
+
+        let mut vertical = nsh_base::ScrollbarLook::default();
+        vertical.style = Style::from(
+            StyleRefinement::default()
+                .absolute()
+                .top(px(2.0))
+                .bottom(px(2.0))
+                .right(px(0.0))
+                .w(px(10.0))
+                .p(px(2.0)),
+        );
+        vertical.thumb_class = Some(SharedString::new_static(
+            "hover:bg-muted-foreground/60 active:bg-muted-foreground/80",
+        ));
+        vertical.thumb_style = Style::from(
+            StyleRefinement::default()
+                .w_full()
+                .rounded(px(9999.0))
+                .bg(thumb_color),
+        );
+
+        let mut horizontal = nsh_base::ScrollbarLook::default();
+        horizontal.style = Style::from(
+            StyleRefinement::default()
+                .absolute()
+                .left(px(2.0))
+                .right(px(2.0))
+                .bottom(px(0.0))
+                .h(px(10.0))
+                .p(px(2.0)),
+        );
+        horizontal.thumb_class = Some(SharedString::new_static(
+            "hover:bg-muted-foreground/60 active:bg-muted-foreground/80",
+        ));
+        horizontal.thumb_style = Style::from(
+            StyleRefinement::default()
+                .h_full()
+                .rounded(px(9999.0))
+                .bg(thumb_color),
+        );
+
+        let mut sb = nsh_base::ScrollbarTheme::default();
+        sb.mode = nsh_base::ScrollbarMode::Hover;
+        sb.motion = motion;
+        sb.min_thumb_length = px(36.0);
+        sb.vertical = Some(vertical);
+        sb.horizontal = Some(horizontal);
+        sb
+    }
+
+    /// Push this Monograph theme into `nsh-core` ambient tokens and built-in
+    /// `nsh-base` scrollbars (no-op outside an active NSH runtime).
+    pub fn apply_runtime(&self) {
+        if try_os().is_some() {
+            nsh_core::element::set_tokens(self.to_core_tokens());
+            nsh_base::set_scrollbar_theme(Some(self.scrollbar_theme()));
+        }
+    }
 }
 
 /// Read the active reactive [`Theme`] from subtree context or app global state.
@@ -425,19 +597,20 @@ pub fn theme() -> Theme {
     }
 }
 
-/// Replace the app-wide [`Theme`].
+/// Replace the app-wide [`Theme`] and synchronize `nsh-base` tokens & scrollbars.
 pub fn set_theme(next: Theme) {
+    next.apply_runtime();
     global::<Theme>().set(next);
 }
 
 /// Switch the app-wide mineral accent preset while keeping all other tokens.
 pub fn set_accent_preset(preset: AccentPreset) {
-    global::<Theme>().set(Theme::with_accent(preset));
+    set_theme(Theme::with_accent(preset));
 }
 
 /// Switch the app-wide accent to an arbitrary 24-bit sRGB seed (`0xRRGGBB`).
 pub fn set_accent_seed(seed: u32) {
-    global::<Theme>().set(Theme::with_seed(seed));
+    set_theme(Theme::with_seed(seed));
 }
 
 /// Provide a scoped [`Theme`] override to descendant components.

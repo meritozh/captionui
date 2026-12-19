@@ -177,6 +177,13 @@ impl IntoElement for Slider {
                     if disabled { c.on_surface_muted } else { c.ink_action }
                 })
             })
+            .thumb_class(if disabled {
+                None
+            } else {
+                Some(SharedString::new_static(
+                    "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25",
+                ))
+            })
             .thumb_style(move |s| {
                 s.w(px(15.0))
                     .h(px(15.0))

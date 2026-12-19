@@ -1,5 +1,6 @@
-//! Quiet navigation primitives: [`Breadcrumb`] and [`Pagination`] (backed by
-//! [`nsh_base::Pagination`]).
+//! Quiet navigation primitives: [`Breadcrumb`], [`Pagination`] (backed by
+//! [`nsh_base::Pagination`]), and [`NavigationStack`] / [`NavigationPage`]
+//! (backed by [`nsh_base::nav_stack`] / [`nsh_base::nav_page`]).
 
 use std::rc::Rc;
 
@@ -256,5 +257,74 @@ impl IntoElement for Pagination {
                     .text_color(move || theme().colors.on_surface_muted),
             )
             .into_element()
+    }
+}
+
+/// Monograph navigation page backed by [`nsh_base::nav_page`].
+pub struct NavigationPage {
+    title: Option<SharedString>,
+    child: AnyElement,
+}
+
+impl NavigationPage {
+    pub fn new(child: impl IntoElement) -> Self {
+        Self {
+            title: None,
+            child: child.into_element(),
+        }
+    }
+
+    pub fn title(mut self, title: impl Into<SharedString>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+}
+
+impl IntoElement for NavigationPage {
+    fn into_element(self) -> AnyElement {
+        let mut page = nsh_base::nav_page()
+            .w_full()
+            .h_full()
+            .bg(move || theme().colors.surface)
+            .child(self.child);
+        if let Some(title) = self.title {
+            page = page.title(title);
+        }
+        page.into_element()
+    }
+}
+
+/// Monograph navigation stack backed by [`nsh_base::nav_stack`].
+pub struct NavigationStack {
+    pages: Vec<NavigationPage>,
+}
+
+impl Default for NavigationStack {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl NavigationStack {
+    pub fn new() -> Self {
+        Self { pages: Vec::new() }
+    }
+
+    pub fn page(mut self, page: NavigationPage) -> Self {
+        self.pages.push(page);
+        self
+    }
+}
+
+impl IntoElement for NavigationStack {
+    fn into_element(self) -> AnyElement {
+        let mut stack = nsh_base::nav_stack()
+            .w_full()
+            .h_full()
+            .bg(move || theme().colors.surface);
+        for page in self.pages {
+            stack = stack.child(page);
+        }
+        stack.into_element()
     }
 }
