@@ -38,17 +38,28 @@ impl AccordionItem {
 pub struct Accordion {
     items: Vec<AccordionItem>,
     open_index: Signal<Option<usize>>,
+    reveal: bool,
 }
 
 impl Accordion {
     pub fn new(items: Vec<AccordionItem>, open_index: Signal<Option<usize>>) -> Self {
-        Self { items, open_index }
+        Self {
+            items,
+            open_index,
+            reveal: true,
+        }
+    }
+
+    pub fn reveal(mut self, reveal: bool) -> Self {
+        self.reveal = reveal;
+        self
     }
 }
 
 impl IntoElement for Accordion {
     fn into_element(self) -> AnyElement {
         let open_index = self.open_index;
+        let reveal = self.reveal;
 
         let mut list = nsh_base::accordion()
             .value(move || match open_index.get() {
@@ -115,6 +126,7 @@ impl IntoElement for Accordion {
                 .child(right);
 
             let panel = nsh_base::accordion_panel()
+                .reveal(reveal)
                 .child(view().px(px(4.0)).pb(px(16.0)).child(body()));
 
             list = list.child(

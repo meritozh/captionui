@@ -3,7 +3,7 @@
 //! [`ToastStack`] (`nsh_base::toast_stack`), and [`Tooltip`] (with
 //! [`Tooltip::hint`] backed by `nsh_base::tooltip`).
 
-use std::rc::Rc;
+use std::{rc::Rc, time::Duration};
 
 pub use nsh_base::{Anchor, ToastManager, ToastMotion, ToastOptions};
 use nsh_base::{
@@ -70,53 +70,88 @@ impl IntoElement for ModalDialog {
         let body = Rc::new(self.body);
         let actions = Rc::new(self.actions);
 
+        const SCRIM_IN_MS: f32 = 240.0;
+        const SCRIM_OUT_MS: f32 = 180.0;
+
         let initially_open = open.get_untracked();
         let mounted = signal(initially_open);
-        let generation = signal(0u64);
-        let progress = animated_value(if initially_open { 1.0 } else { 0.0 });
+        let entering = stored(false);
+        let generation = stored(0u64);
+        let scrim_opacity = animated_value(if initially_open { 1.0 } else { 0.0 });
+        let panel_progress = animated_value(if initially_open { 1.0 } else { 0.0 });
 
-        // Drive stationary backdrop fade + subtle panel settle/exit before unmount.
+        let start_enter = move || {
+            let enter_ms = untracked(|| theme().motion.surface_enter_ms);
+            if reduce_motion() {
+                scrim_opacity.set(1.0);
+                panel_progress.set(1.0);
+            } else {
+                let _ = scrim_opacity.timing(1.0, SCRIM_IN_MS, Easing::EaseOut);
+                let _ = panel_progress.timing(1.0, enter_ms, Easing::Bezier(0.16, 1.0, 0.3, 1.0));
+            }
+        };
+
+        // Drive smooth stationary scrim fade (EaseOut/EaseIn) and crisp panel settle/exit.
         effect(move || {
             let is_open = open.get();
-            let next_gen = generation.get_untracked().wrapping_add(1);
-            generation.set(next_gen);
+            untracked(|| {
+                let next_gen = generation.get().wrapping_add(1);
+                generation.replace(next_gen);
 
-            if is_open {
-                mounted.set(true);
-                if reduce_motion() {
-                    progress.set(1.0);
-                } else {
-                    let enter_ms = theme().motion.surface_enter_ms;
-                    spawn(async move {
-                        next_frame().await;
-                        if generation.get_untracked() != next_gen {
-                            return;
+                if is_open {
+                    if mounted.get_untracked() {
+                        // Reopened while exiting: retarget smoothly from current mid-flight value.
+                        entering.replace(false);
+                        start_enter();
+                    } else {
+                        scrim_opacity.set(0.0);
+                        panel_progress.set(0.0);
+                        entering.replace(true);
+                        mounted.set(true);
+                        if reduce_motion() {
+                            entering.replace(false);
+                            scrim_opacity.set(1.0);
+                            panel_progress.set(1.0);
+                        } else {
+                            // Fallback in case layout already settled without emitting on_layout.
+                            set_timeout(Duration::from_millis(24), move || {
+                                if generation.get() == next_gen && entering.replace(false) {
+                                    start_enter();
+                                }
+                            });
                         }
-                        let _ = progress
-                            .timing(1.0, enter_ms, Easing::Bezier(0.16, 1.0, 0.3, 1.0))
-                            .await;
-                    });
+                    }
+                } else if mounted.get_untracked() {
+                    entering.replace(false);
+                    if reduce_motion() {
+                        scrim_opacity.set(0.0);
+                        panel_progress.set(0.0);
+                        mounted.set(false);
+                    } else {
+                        let exit_ms = theme().motion.surface_exit_ms;
+                        let scrim_end = scrim_opacity.timing(0.0, SCRIM_OUT_MS, Easing::EaseIn);
+                        let _ = panel_progress.timing(
+                            0.0,
+                            exit_ms,
+                            Easing::Bezier(0.3, 0.0, 1.0, 1.0),
+                        );
+                        let finish = move || {
+                            if generation.get() == next_gen && !open.get_untracked() {
+                                mounted.set(false);
+                            }
+                        };
+                        spawn(async move {
+                            scrim_end.await;
+                            finish();
+                        });
+                        set_timeout(Duration::from_millis(500), finish);
+                    }
                 }
-            } else if mounted.get_untracked() {
-                if reduce_motion() {
-                    progress.set(0.0);
-                    mounted.set(false);
-                } else {
-                    let exit_ms = theme().motion.surface_exit_ms;
-                    spawn(async move {
-                        let _ = progress
-                            .timing(0.0, exit_ms, Easing::Bezier(0.3, 0.0, 1.0, 1.0))
-                            .await;
-                        if generation.get_untracked() == next_gen && !open.get_untracked() {
-                            mounted.set(false);
-                        }
-                    });
-                }
-            }
+            });
         });
 
-        let panel_scale = progress.mul(0.035).add(0.965);
-        let panel_lift = progress.mul(-6.0).add(6.0);
+        let panel_scale = panel_progress.mul(0.035).add(0.965);
+        let panel_lift = panel_progress.mul(-6.0).add(6.0);
 
         when(
             move || mounted.get(),
@@ -132,7 +167,7 @@ impl IntoElement for ModalDialog {
                     .border_1()
                     .border_color(move || theme().colors.border)
                     .shadow(Theme::dialog_shadows())
-                    .bind_opacity(&progress)
+                    .bind_opacity(&panel_progress)
                     .bind_scale(&panel_scale)
                     .bind_translate_y(&panel_lift);
 
@@ -179,13 +214,19 @@ impl IntoElement for ModalDialog {
                     panel = panel.child(footer);
                 }
 
-                // Stationary full-viewport scrim (fade only, never slides or scales).
+                // Stationary full-viewport scrim (smooth EaseOut/EaseIn fade only).
                 let backdrop = view()
                     .absolute()
                     .inset_0()
+                    .focusable(false)
+                    .accessibility_elements_hidden(true)
                     .bg(Theme::scrim())
-                    .bind_opacity(&progress)
-                    .on_press(move || open.set(false));
+                    .bind_opacity(&scrim_opacity)
+                    .on_press(move || {
+                        if open.get_untracked() {
+                            open.set(false);
+                        }
+                    });
 
                 let stage = view()
                     .relative()
@@ -193,6 +234,11 @@ impl IntoElement for ModalDialog {
                     .h_full()
                     .items_center()
                     .justify_center()
+                    .on_layout(move |_: &Bounds<Points>| {
+                        if entering.replace(false) {
+                            start_enter();
+                        }
+                    })
                     .child(backdrop)
                     .child(panel.on_press(|| {}));
 
