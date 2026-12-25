@@ -93,7 +93,7 @@ impl Plot {
     /// the facet grid and which cells the marks populate, the x and y values
     /// the scales read, and every facet's marks with every row's channels
     /// and record, in order. The pipeline identity harness
-    /// (`demo/examples/dump.rs`) diffs it across builds.
+    /// (`plot-vis -- dump`) diffs it across builds.
     #[doc(hidden)]
     pub fn debug_dump(&self, width: f32) -> String {
         use crate::debug_dump as dump;

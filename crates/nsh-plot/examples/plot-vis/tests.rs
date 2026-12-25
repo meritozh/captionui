@@ -10,7 +10,8 @@
 
 use nsh_core::prelude::{Size, point, px};
 use nsh_plot::PlotTheme;
-use nsh_plot_demo::examples;
+
+use crate::{docs, examples};
 
 #[test]
 fn sweeping_every_example_matches_observable_plot_interactivity() {
@@ -78,7 +79,7 @@ fn sweeping_every_example_matches_observable_plot_interactivity() {
 #[test]
 fn headless_nsh_app_mounts_clean_sidebar_without_raw_version_badges() {
     let config = nsh_engine::EngineConfig::new(
-        nsh_plot_demo::app_root().expect("app_root should initialize"),
+        docs::app_root().expect("app_root should initialize"),
     );
     let mut app = nsh_testing::Headless::start(config).expect("headless NSH engine should start");
     app.wait_for("nsh-plot")

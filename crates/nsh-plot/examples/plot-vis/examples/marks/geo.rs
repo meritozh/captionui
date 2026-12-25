@@ -46,7 +46,7 @@ fn e01() -> Plot {
 
 fn e02() -> Plot {
     // The USGS earthquake feed is fetched live by the docs and is not in
-    // demo/data, so only the land and the sphere are drawn.
+    // examples/plot-vis/data, so only the land and the sphere are drawn.
     Plot::plot()
         .projection("equirectangular")
         .r(|r| r.transform(|r| 10f64.powf(r))) // Richter to amplitude

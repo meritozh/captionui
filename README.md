@@ -1,22 +1,71 @@
-# nsh-plot
+# CaptionUI
 
-A Plot-style visualization library for [Native Shell (NSH)](https://nsh.dev),
-following the model of
+Native UI component and data visualization libraries for
+[Native Shell (NSH)](https://nsh.dev), written in pure Rust.
+
+## Workspace Layout
+
+| Path | Crate / Artifact | Description |
+| --- | --- | --- |
+| [`crates/nsh-components`](crates/nsh-components/README.md) | `nsh-components` | General-purpose native UI component library governed by the **NSH Monograph** design system, with a 69-page interactive docs gallery (`gallery`). |
+| [`crates/nsh-plot`](crates/nsh-plot/README.md) | `nsh-plot` | Observable Plot–style data visualization library backed by native Canvas 2D drawing, with a 451-example interactive gallery and benchmark harness (`plot-vis`). |
+| [`docs/design-system`](docs/design-system/DESIGN.md) | NSH Monograph | Design tokens, 92-6-2 palette specification, radii/motion rules, and Light/Dark HTML specimen sheets. |
+
+## Interactive Examples
+
+Both crates ship a native NSH gallery app as a Cargo example:
+
+```bash
+# Launch the nsh-components documentation gallery (69 pages)
+cargo run -p nsh-components --example gallery
+
+# Launch the nsh-plot visualization gallery (451 Observable Plot examples)
+cargo run -p nsh-plot --example plot-vis
+```
+
+## `nsh-components`
+
+General-purpose native UI components built on `nsh-base` headless primitives,
+`nsh-core`, and `nsh-icon` / `nsh-icon-lucide`, styled with the **NSH
+Monograph** design system (92-6-2 porcelain ivory / velvet indigo-ink grounds,
+swappable OKLCH mineral accents, proportional `4 / 6 / 8 / 10 / 14 px` radii,
+and WCAG AA verified Light/Dark contrast).
+
+```rust
+use nsh_components::prelude::*;
+use nsh_core::prelude::*;
+
+#[component]
+fn Panel() -> impl IntoElement {
+    theme().apply_runtime();
+    let query = signal(String::new());
+    let enabled = signal(true);
+
+    Card::new()
+        .child(SearchInput::new(query).placeholder("Search...").shortcut("⌘K"))
+        .child(Switch::new(enabled).label("Sync appearance"))
+        .child(
+            view()
+                .flex_row()
+                .gap(px(8.0))
+                .child(Button::new("Cancel").variant(ButtonVariant::Secondary))
+                .child(Button::new("Apply").variant(ButtonVariant::Ink)),
+        )
+}
+```
+
+See [`crates/nsh-components/README.md`](crates/nsh-components/README.md) for the
+full component catalog, accent presets, and optional Cargo features.
+
+## `nsh-plot`
+
+A Plot-style visualization library following
 [Observable Plot](https://observablehq.github.io/plot/getting-started): data is
-a collection of records, marks read *channels* from each record, scales turn
-channel values into positions and colors, and transforms reshape the data
-between the two. A chart is a `Plot` (or memoized `RetainedPlot`) value that
-renders as a high-performance, interactive NSH element backed by native
-Canvas 2D drawing.
-
-The repository has two crates:
-
-| Path | What it is |
-| --- | --- |
-| `crates/nsh-plot` | The pure-Rust NSH plotting library (`nsh-plot`). |
-| `demo` | A native NSH gallery app of 451 ported Observable Plot examples (`nsh-plot-demo`), plus benchmarks and headless interaction tests. |
-
-## Quick start
+a collection of records, marks read *channels* from each record, scales map
+channel values to positions and colors, and transforms reshape data between the
+two. Charts render as layered `Plot` / `RetainedPlot` NSH elements with
+memoized static Canvas 2D drawings, native appear motion, and sub-millisecond
+hover crosshairs and tooltips.
 
 ```rust
 use nsh_core::prelude::*;
@@ -36,69 +85,22 @@ let plot = Plot::new(data)
 view().h(px(440.)).child(plot)
 ```
 
-Run the native gallery app:
-
-```bash
-cargo run -p nsh-plot-demo
-# or via the NSH CLI:
-nsh run
-```
-
-## Performance & Interaction Architecture
-
-`nsh-plot` splits every chart into three dedicated NSH layers so pointer
-tracking stays sub-millisecond even on pages with dozens of charts:
-
-1. **Memoized Static Canvas (`RetainedPlot`)**: resolves the transform pipeline,
-   scales, layout and marks once per `(size, theme, scale_factor)` and records a
-   single native Canvas 2D `Drawing` (replayed natively via Core Graphics on
-   macOS/iOS, Direct2D on Windows, Cairo on Linux, Android Canvas, or Web
-   Canvas). Moving the pointer never re-runs transforms or re-records static
-   geometry.
-2. **Native Appear Motion**: driven by an `AnimatedValue` clip reveal on the
-   platform animator (zero Rust work per animation frame, automatically
-   disabled under `reduce_motion()`).
-3. **Interactive Hover & Keyboard Layer**:
-   - Lightweight overlay `Canvas` with native `AnimatedValue` fade drawing the
-     crosshair (vertical/horizontal/both with band tint), interval-mark
-     highlight frame, and per-series haloed dots.
-   - Native NSH tooltip view (built-in themed card or custom `Plot::tooltip`
-     formatter), automatically flipped to stay inside the chart bounds.
-   - Keyboard accessibility: focusable charts support `←` / `→` to step across
-     data points and `Escape` to clear hover.
-
-## Features
-
-- **Marks**: `dot`, `dotX`/`dotY`, `line`, `lineX`/`lineY`, `areaY`/`areaX`,
-  `barY`/`barX`, `rect`, `rectX`/`rectY`, `cell`, `ruleX`/`ruleY`,
-  `tickX`/`tickY`, `text`, `tip`, `vector`, `spike`, `arrow`, `link`,
-  `boxX`/`boxY`, `violinX`/`violinY`, `densityX`/`densityY`, `density`,
-  `hexbin`, `hexgrid`, `contour`, `raster`, `pie`, `arc`, `waffle`,
-  `linearRegressionX`/`Y`, `bollingerX`/`Y`, `differenceX`/`Y`, `tree`, `geo`,
-  `image`, `delaunayLink`, `delaunayMesh`, `hull`, `voronoi`, `voronoiMesh`,
-  `axisX`/`axisY`, `gridX`/`gridY`, `frame`, and `Plot::auto`.
-- **Scales**: linear, log, pow, sqrt, symlog; continuous, band, point and
-  ordinal scales with `nice`, `clamp`, `reverse`, `zero`, `inset`, `padding`,
-  calendar date ticks, and Observable10 / sequential / diverging color ranges.
-- **Transforms**: `group`/`groupX`/`groupY`/`groupZ`, `bin`/`binX`/`binY`,
-  `stack`, `window`, `dodgeX`/`dodgeY`, `normalize`, `select`, `map`, `shift`,
-  `shuffle`, `sort`, `reverse`, `filter`, `interval`, and `centroid`.
-- **Faceting & Theming**: `fx`/`fy` small multiples sharing one scale;
-  `PlotTheme` reactively projects `nsh_base::Theme` for both Light and Dark
-  appearances.
+See [`crates/nsh-plot/README.md`](crates/nsh-plot/README.md) for the full list
+of marks, scales, transforms, faceting, and layered rendering architecture.
 
 ## Verification & Benchmarks
 
 ```bash
-# Type/crate check via NSH CLI
-nsh check
+# Type-check all crates, examples, and tests
+cargo check --workspace --examples --tests
 
-# Run all unit tests, regression tests, doctests, and headless NSH interaction sweeps
+# Run all unit tests, WCAG contrast checks, regression tests, doctests,
+# and headless NSH interaction & mounting sweeps
 cargo test --workspace
 
 # Verify all 451 ported Observable Plot examples record valid Canvas drawings
-cargo run --release -p nsh-plot-demo --example snapshots
+cargo run --release -p nsh-plot --example plot-vis -- snapshots
 
-# Benchmark hover latency vs full rebuild
-BENCH_PAGE=transforms/group cargo run --release -p nsh-plot-demo --example frame_bench
+# Benchmark RetainedPlot hover latency vs full rebuild
+BENCH_PAGE=transforms/group cargo run --release -p nsh-plot --example plot-vis -- frame-bench
 ```

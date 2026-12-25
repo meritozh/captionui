@@ -1,5 +1,6 @@
-//! The datasets Plot's documentation draws, read from `demo/data/` the way
-//! the docs load them: `d3.csv(url, d3.autoType)`.
+//! The datasets Plot's documentation draws, read from
+//! `examples/plot-vis/data/` the way the docs load them:
+//! `d3.csv(url, d3.autoType)`.
 //!
 //! The files are copied from Observable Plot's repository
 //! (`docs/public/data/`). Each loader parses its file once per thread and
@@ -10,9 +11,9 @@ use std::collections::HashMap;
 
 use nsh_plot::{Dataset, Table, Value, io};
 
-/// The text of a file in `demo/data/`.
+/// The text of a file in `examples/plot-vis/data/`.
 pub fn text(file: &str) -> String {
-    let path = format!("{}/data/{file}", env!("CARGO_MANIFEST_DIR"));
+    let path = format!("{}/examples/plot-vis/data/{file}", env!("CARGO_MANIFEST_DIR"));
     std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("failed to read {path}: {error}"))
 }
 
@@ -191,7 +192,7 @@ pub fn stateage() -> (Dataset, Vec<String>) {
     (data, ages)
 }
 
-/// The JSON text of a file in `demo/data/`, parsed.
+/// The JSON text of a file in `examples/plot-vis/data/`, parsed.
 pub fn json(file: &str) -> serde_json::Value {
     serde_json::from_str(&text(file))
         .unwrap_or_else(|error| panic!("invalid JSON in {file}: {error}"))
@@ -227,7 +228,7 @@ thread_local! {
     static TOPOLOGIES: RefCell<HashMap<&'static str, std::rc::Rc<nsh_plot::Topology>>> = RefCell::new(HashMap::new());
 }
 
-/// A TopoJSON file in `demo/data/`, decoded once per thread.
+/// A TopoJSON file in `examples/plot-vis/data/`, decoded once per thread.
 pub fn topology(file: &'static str) -> std::rc::Rc<nsh_plot::Topology> {
     if let Some(t) = TOPOLOGIES.with(|cache| cache.borrow().get(file).cloned()) {
         return t;

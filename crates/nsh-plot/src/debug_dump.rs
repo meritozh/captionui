@@ -1,5 +1,5 @@
 //! A deterministic text dump of what the pipeline resolves, for the identity
-//! harness `demo/examples/dump.rs`: two builds whose dumps match resolved the
+//! harness (`plot-vis -- dump`): two builds whose dumps match resolved the
 //! same rows in the same order, with the same records, channels, scales and
 //! colors.
 //!

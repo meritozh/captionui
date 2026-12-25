@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/nsh-plot", "crates/nsh-components", "demo"]
+members = ["crates/nsh-plot", "crates/nsh-components"]
 resolver = "3"
 
 [workspace.package]
@@ -9,8 +9,6 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [workspace.dependencies]
-nsh-plot = { path = "crates/nsh-plot" }
-nsh-components = { path = "crates/nsh-components" }
 nsh-core = "0.10.1"
 nsh-icon = "0.2.5"
 nsh-icon-lucide = "0.2.5"

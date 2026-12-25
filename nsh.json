@@ -1,7 +1,0 @@
-{
-  "name": "NSH Plot",
-  "id": "io.augite.nsh-plot",
-  "version": "0.1.0",
-  "root": "App",
-  "rust": "demo"
-}

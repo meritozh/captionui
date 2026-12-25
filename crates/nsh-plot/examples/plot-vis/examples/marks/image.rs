@@ -24,7 +24,7 @@ pub fn examples() -> Vec<Example> {
 const PORTRAIT: [u32; 2] = [30, 40];
 
 /// `src: "Portrait URL"`: the portraits are remote URLs with no local copy
-/// in `demo/data`, and the image mark paints one in-memory image rather than
+/// in `examples/plot-vis/data`, and the image mark paints one in-memory image rather than
 /// an `src` per row, so every president gets the same grey stand-in, sized,
 /// fit and clipped as Plot would the portrait.
 fn portrait(mark: ImageMark) -> ImageMark {
