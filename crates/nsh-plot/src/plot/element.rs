@@ -63,6 +63,31 @@ pub struct HoverHit {
     pub extra_rows: Vec<(SharedString, SharedString)>,
 }
 
+fn draw_mark(mark: &PreparedMark, ctx: DrawContext<'_>) {
+    use crate::mark::MarkFamily;
+    let style = &mark.mark.style;
+    // Text, images and tips apply offsets in their own placement.
+    let shifted;
+    let frame = if (style.dx != 0. || style.dy != 0.)
+        && !matches!(
+            mark.mark.kind,
+            MarkKind::Text | MarkKind::TextX | MarkKind::TextY | MarkKind::Image | MarkKind::Tip
+        ) {
+        let mut plot = ctx.frame.plot;
+        plot.origin += point(px(style.dx), px(style.dy));
+        shifted = ctx.frame.facet(plot);
+        &shifted
+    } else {
+        ctx.frame
+    };
+    let mut ctx = DrawContext { frame, ..ctx };
+    match mark.mark.kind.category().family {
+        MarkFamily::Radial => render::radial::draw(mark, &mut ctx),
+        MarkFamily::Delaunay => render::delaunay::draw(mark, &mut ctx),
+        MarkFamily::Basic => render::basic::draw(mark, &mut ctx),
+    }
+}
+
 /// Whether a plot-local point sits inside `plot_size` (with a small edge
 /// tolerance so points right on the domain boundary remain hoverable).
 fn within_plot_local(pt: Point<Pixels>, plot_size: Size<Pixels>) -> bool {
@@ -84,7 +109,10 @@ fn clamp_bounds(rect: Bounds<Pixels>, clip: Bounds<Pixels>) -> Option<Bounds<Pix
     if x1 <= x0 || y1 <= y0 {
         return None;
     }
-    Some(Bounds::new(point(px(x0), px(y0)), size(px(x1 - x0), px(y1 - y0))))
+    Some(Bounds::new(
+        point(px(x0), px(y0)),
+        size(px(x1 - x0), px(y1 - y0)),
+    ))
 }
 
 /// Infer Observable Plot's default pointer mode for `tip: true` on a mark.
@@ -134,7 +162,8 @@ fn pointer_target_in(
             let v = py_ch.read(&row.row);
             frame.y.scale.position(&v)?
         } else {
-            base.map(|p| p.y.0).unwrap_or(frame.plot.size.height.0 / 2.0)
+            base.map(|p| p.y.0)
+                .unwrap_or(frame.plot.size.height.0 / 2.0)
         };
         return Some(point(px(x), px(y)));
     }
@@ -155,9 +184,9 @@ impl Plot {
     /// Whether any mark on this plot uses Observable Plot's `pointer`,
     /// `crosshair`, or `tip: true` interaction model.
     pub fn has_pointer_marks(&self) -> bool {
-        self.marks.iter().any(|m| {
-            m.pointer.is_some() || m.tip_option.is_some() || m.kind == MarkKind::Crosshair
-        })
+        self.marks
+            .iter()
+            .any(|m| m.pointer.is_some() || m.tip_option.is_some() || m.kind == MarkKind::Crosshair)
     }
 
     /// Whether this plot has any interactive behavior (either Observable Plot
@@ -185,6 +214,16 @@ impl Plot {
         bounds: Bounds<Pixels>,
         theme: &PlotTheme,
         canvas: &mut PlotCanvas,
+    ) {
+        self.paint_with_audit(bounds, theme, canvas, None);
+    }
+
+    pub(crate) fn paint_with_audit(
+        &self,
+        bounds: Bounds<Pixels>,
+        theme: &PlotTheme,
+        canvas: &mut PlotCanvas,
+        mut audit: Option<&mut Vec<crate::MarkAudit>>,
     ) {
         let (Some(facets), Some(frame), Some(grid), Some(colors)) = (
             self.facets_cache.as_ref(),
@@ -225,18 +264,30 @@ impl Plot {
                 let offset = row_offset;
                 row_offset += mark.rows.len();
                 // Pointer-filtered and crosshair marks paint only when hovered!
-                if skip || mark.mark.pointer.is_some() || mark.mark.kind == MarkKind::Crosshair {
+                let hover = mark.mark.pointer.is_some() || mark.mark.kind == MarkKind::Crosshair;
+                if let Some(records) = audit.as_mut() {
+                    records.push(crate::MarkAudit {
+                        kind: mark.mark.kind.name(),
+                        furniture: mark.mark.kind.is_furniture(),
+                        cell,
+                        index,
+                        rows: mark.rows.len(),
+                        max_y: mark
+                            .rows
+                            .iter()
+                            .filter_map(|r| r.y_value().as_number())
+                            .reduce(f64::max),
+                        populated: !skip,
+                        hover,
+                        start: crate::debug_dump::audit::position(canvas),
+                        ..Default::default()
+                    });
+                }
+                if skip || hover {
                     continue;
                 }
-                // Use native Canvas 2D `globalCompositeOperation` for all non-rect marks
-                // (rects already handle software-blended mode when requested; non-Multiply/Screen
-                // modes also composite natively).
-                let native_blend = mark.mark.style.mix_blend_mode.filter(|m| {
-                    !matches!(mark.mark.kind, MarkKind::Rect | MarkKind::RectX | MarkKind::RectY)
-                        || !matches!(m, crate::mark::BlendMode::Multiply | crate::mark::BlendMode::Screen)
-                });
-                canvas.with_composite(native_blend, |canvas| {
-                    let mut ctx = DrawContext {
+                canvas.with_composite(mark.mark.style.mix_blend_mode, |canvas| {
+                    let ctx = DrawContext {
                         frame: &facet_frame,
                         theme,
                         mark_index: index,
@@ -250,17 +301,16 @@ impl Plot {
                         y_axis_anchor: self.y_axis_anchor(),
                         canvas,
                     };
-                    match mark.mark.kind.category().family {
-                        crate::mark::MarkFamily::Radial => render::radial::draw(mark, &mut ctx),
-                        crate::mark::MarkFamily::Delaunay => render::delaunay::draw(mark, &mut ctx),
-                        crate::mark::MarkFamily::Basic => render::basic::draw(mark, &mut ctx),
-                    }
+                    draw_mark(mark, ctx);
                 });
             }
         }
+        if let Some(last) = audit.as_mut().and_then(|records| records.last_mut()) {
+            last.end = crate::debug_dump::audit::position(canvas);
+        }
 
         canvas.with_clip_rect(bounds, |canvas| {
-            self.paint_axes_layer(frame, grid, theme, canvas);
+            self.paint_axes_layer(frame, grid, theme, canvas, audit.map(Vec::as_mut_slice));
         });
     }
 
@@ -368,8 +418,7 @@ impl Plot {
                             continue;
                         }
                         // Interval body hit (bars, rects, cells) beats radius check.
-                        if interval_rect(mark, row, facet_frame)
-                            .is_some_and(|r| r.contains(&local))
+                        if interval_rect(mark, row, facet_frame).is_some_and(|r| r.contains(&local))
                         {
                             contained = Some(row_index);
                             continue;
@@ -467,7 +516,10 @@ impl Plot {
                 single_mark.style.dx = 0.0;
                 single_mark.style.dy = 0.0;
                 single_mark.style.clip = false;
-                if mark.mark.channels.fill.is_some() || mark.mark.channels.stroke.is_some() || row.z.is_some() {
+                if mark.mark.channels.fill.is_some()
+                    || mark.mark.channels.stroke.is_some()
+                    || row.z.is_some()
+                {
                     single_mark.style.tip_swatch = Some(colors.identity(mark, m.mark_index, row));
                 }
             }
@@ -481,7 +533,7 @@ impl Plot {
                 dodge_along_x: mark.dodge_along_x,
             };
 
-            let mut ctx = DrawContext {
+            let ctx = DrawContext {
                 frame: &facet_frame,
                 theme,
                 mark_index: m.mark_index,
@@ -495,11 +547,7 @@ impl Plot {
                 y_axis_anchor: self.y_axis_anchor(),
                 canvas: &mut plot_canvas,
             };
-            match single.mark.kind.category().family {
-                crate::mark::MarkFamily::Radial => render::radial::draw(&single, &mut ctx),
-                crate::mark::MarkFamily::Delaunay => render::delaunay::draw(&single, &mut ctx),
-                crate::mark::MarkFamily::Basic => render::basic::draw(&single, &mut ctx),
-            }
+            draw_mark(&single, ctx);
         }
         plot_canvas.into_painter()
     }
@@ -988,30 +1036,28 @@ pub(crate) fn build_plot_element(retained: RetainedPlot) -> AnyElement {
     let layout_size = signal(Size::new(px(0.0), px(0.0)));
 
     // One-shot appear animation driven natively by the platform animator.
-    let appear_val = animated_value(if reduce_motion() { 1.0 } else { 0.0 });
-    let appearing = signal(!reduce_motion());
-    let appear_started = Rc::new(RefCell::new(false));
-
-    {
-        let appear_started = appear_started.clone();
-        effect(move || {
-            let sz = layout_size.get();
-            if sz.width.0 > 0.0 && sz.height.0 > 0.0 && !*appear_started.borrow() {
-                *appear_started.borrow_mut() = true;
-                if reduce_motion() {
-                    appear_val.set(1.0);
-                    appearing.set(false);
-                } else {
-                    spawn(async move {
-                        let _ = appear_val
-                            .timing_with(1.0, Timing::new(220.0, Easing::EaseOut))
-                            .await;
-                        appearing.set(false);
-                    });
-                }
-            }
-        });
-    }
+    let reveal = !retained.appeared() && !reduce_motion();
+    let appear_val = animated_value(if reveal { 0.0 } else { 1.0 });
+    let appearing = signal(reveal);
+    let plot = retained.clone();
+    let started = RefCell::new(false);
+    effect(move || {
+        let sz = layout_size.get();
+        if sz.width.0 <= 0.0 || sz.height.0 <= 0.0 || started.replace(true) {
+            return;
+        }
+        if plot.begin_appear() && reveal && !reduce_motion() {
+            spawn(async move {
+                let _ = appear_val
+                    .timing_with(1.0, Timing::new(220.0, Easing::EaseOut))
+                    .await;
+                appearing.set(false);
+            });
+        } else {
+            appear_val.set(1.0);
+            appearing.set(false);
+        }
+    });
 
     // Layer 1: Memoized static chart canvas (never re-records on hover!).
     let base_plot = retained.clone();
@@ -1026,21 +1072,34 @@ pub(crate) fn build_plot_element(retained: RetainedPlot) -> AnyElement {
         let clip_anim = appearing.get().then_some(&appear_val);
         replay_drawing_with_appear(&drawing, sz, clip_anim)
     })
-    .absolute()
-    .inset_0()
-    .pointer_events(PointerEvents::None);
+    .on_layout(move |b: &Bounds<Pixels>| {
+        if b.size != layout_size.get_untracked() {
+            layout_size.set(b.size);
+        }
+    });
+
+    if !has_pointer && !legacy_interactive {
+        let mut chart = static_canvas
+            .size_full()
+            .accessible(true)
+            .role(AccessibilityRole::Image);
+        if let Some(label) = a11y_label {
+            chart = chart.label(label);
+        }
+        return chart.into_element();
+    }
 
     let mut root = view()
         .relative()
         .size_full()
         .accessible(true)
         .role(AccessibilityRole::Image)
-        .on_layout(move |b: &Bounds<Pixels>| {
-            if b.size != layout_size.get_untracked() {
-                layout_size.set(b.size);
-            }
-        })
-        .child(static_canvas);
+        .child(
+            static_canvas
+                .absolute()
+                .inset_0()
+                .pointer_events(PointerEvents::None),
+        );
 
     if let Some(label) = a11y_label {
         root = root.label(label);
@@ -1228,64 +1287,71 @@ pub(crate) fn build_plot_element(retained: RetainedPlot) -> AnyElement {
                 {
                     custom
                 } else {
-                    let mut rows = view().flex_col().gap(px(3.0));
-                    if !hit.title.is_empty() {
-                        rows = rows.child(
-                            text(hit.title.clone())
-                                .text_xs()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(theme.tooltip_foreground),
-                        );
-                    }
-                    if !hit.value_label.is_empty() {
-                        rows = rows.child(
-                            view()
-                                .flex_row()
-                                .items_center()
-                                .justify_between()
-                                .gap(px(10.0))
-                                .child(
-                                    view()
-                                        .flex_row()
-                                        .items_center()
-                                        .gap(px(6.0))
-                                        .child(
-                                            view()
-                                                .w(px(8.0))
-                                                .h(px(8.0))
-                                                .rounded(px(4.0))
-                                                .bg(hit.color),
-                                        )
-                                        .child(
-                                            text(hit.mark_label.clone())
-                                                .text_xs()
-                                                .text_color(theme.tooltip_muted),
-                                        ),
-                                )
-                                .child(
-                                    text(hit.value_label.clone())
-                                        .text_xs()
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .text_color(theme.tooltip_foreground),
-                                ),
-                        );
-                    }
-                    for (k, v) in &hit.extra_rows {
-                        rows = rows.child(
-                            view()
-                                .flex_row()
-                                .items_center()
-                                .justify_between()
-                                .gap(px(10.0))
-                                .child(text(k.clone()).text_xs().text_color(theme.tooltip_muted))
-                                .child(
-                                    text(v.clone())
-                                        .text_xs()
-                                        .text_color(theme.tooltip_foreground),
-                                ),
-                        );
-                    }
-                    rows.into_element()
+                    // One surface for the entire tooltip, including its swatch.
+                    let rows = hit.extra_rows.len()
+                        + usize::from(!hit.title.is_empty())
+                        + usize::from(!hit.value_label.is_empty());
+                    let family = if theme.font_family.is_empty() {
+                        "sans-serif"
+                    } else {
+                        theme.font_family.as_str()
+                    };
+                    let title_font = format!("600 12px {family}");
+                    let body_font = format!("12px {family}");
+                    let font = paint::FontSpec::new(family.to_owned());
+                    let width = |s: &str| paint::measure_text_metrics(s, 12., &font).0;
+                    let w = hit
+                        .extra_rows
+                        .iter()
+                        .map(|(k, v)| width(k) + width(v) + 12.)
+                        .fold(width(&hit.title) * 1.1, f32::max)
+                        .max(width(&hit.mark_label) + width(&hit.value_label) + 26.)
+                        .clamp(116., 240.);
+                    let fg = theme.tooltip_foreground;
+                    let muted = theme.tooltip_muted;
+                    canvas(move || {
+                        use nsh_core::canvas::CanvasTextAlign;
+                        let mut p = Painter::new();
+                        let mut y = 13.;
+                        if !hit.title.is_empty() {
+                            p = p.font(&title_font).fill_style(fg).fill_text_max_width(
+                                hit.title.as_str(),
+                                0.,
+                                y,
+                                px(w),
+                            );
+                            y += 18.;
+                        }
+                        let main = (!hit.value_label.is_empty())
+                            .then_some((&hit.mark_label, &hit.value_label));
+                        for (i, (key, value)) in main
+                            .into_iter()
+                            .chain(hit.extra_rows.iter().map(|(k, v)| (k, v)))
+                            .enumerate()
+                        {
+                            let swatch = i == 0 && !hit.value_label.is_empty();
+                            let x = if swatch { 14. } else { 0. };
+                            if swatch {
+                                p = p.fill_style(hit.color).fill_rect(0., y - 8., 8., 8.);
+                            }
+                            let right = paint::measure_text_metrics(value, 12., &font)
+                                .0
+                                .min(w * 0.6);
+                            p = p
+                                .font(&body_font)
+                                .text_align(CanvasTextAlign::Left)
+                                .fill_style(muted)
+                                .fill_text_max_width(key.as_str(), x, y, px(w - right - x - 10.))
+                                .text_align(CanvasTextAlign::Right)
+                                .fill_style(fg)
+                                .fill_text_max_width(value.as_str(), w, y, px(right));
+                            y += 18.;
+                        }
+                        p
+                    })
+                    .w(px(w))
+                    .h(px(rows as f32 * 18.))
+                    .into_element()
                 };
                 tooltip_card(&theme, card_body)
             }));
@@ -1330,10 +1396,10 @@ pub(crate) fn build_plot_element(retained: RetainedPlot) -> AnyElement {
                             if reduce_motion() {
                                 hover_fade.set(1.0);
                             } else {
-                                drop(hover_fade.timing_with(
-                                    1.0,
-                                    Timing::new(100.0, Easing::EaseOut),
-                                ));
+                                drop(
+                                    hover_fade
+                                        .timing_with(1.0, Timing::new(100.0, Easing::EaseOut)),
+                                );
                             }
                         }
                     }
@@ -1342,10 +1408,7 @@ pub(crate) fn build_plot_element(retained: RetainedPlot) -> AnyElement {
                         if reduce_motion() {
                             hover_fade.set(0.0);
                         } else {
-                            drop(hover_fade.timing_with(
-                                0.0,
-                                Timing::new(140.0, Easing::EaseOut),
-                            ));
+                            drop(hover_fade.timing_with(0.0, Timing::new(140.0, Easing::EaseOut)));
                         }
                     }
                     None => {}
@@ -1357,10 +1420,7 @@ pub(crate) fn build_plot_element(retained: RetainedPlot) -> AnyElement {
                     if reduce_motion() {
                         hover_fade.set(0.0);
                     } else {
-                        drop(hover_fade.timing_with(
-                            0.0,
-                            Timing::new(140.0, Easing::EaseOut),
-                        ));
+                        drop(hover_fade.timing_with(0.0, Timing::new(140.0, Easing::EaseOut)));
                     }
                 }
             })

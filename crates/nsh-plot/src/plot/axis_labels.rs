@@ -1,8 +1,8 @@
 //! The axis labels: the label each axis derives or is given, and the
 //! painters for the x, y and facet axes' labels.
 
-use nsh_core::prelude::SharedString;
 use crate::paint::PlotCanvas;
+use nsh_core::prelude::SharedString;
 
 use crate::facet::Grid;
 use crate::frame::{Frame, Insets};
@@ -329,6 +329,7 @@ impl Plot {
         frame: &Frame,
         theme: &PlotTheme,
         canvas: &mut PlotCanvas,
+        mut audit: Option<&mut [crate::MarkAudit]>,
     ) {
         use crate::options::{AxisAnchor, LabelAnchor};
         let continuous = |scale: &crate::scale::PositionScale| {
@@ -347,7 +348,7 @@ impl Plot {
         };
         let plot = frame.plot;
         // The labels each axis draws: its anchor, label and label anchor.
-        let specs = |x: bool| -> Vec<(AxisAnchor, SharedString, Option<LabelAnchor>)> {
+        let specs = |x: bool| -> Vec<_> {
             let kind = if x { MarkKind::AxisX } else { MarkKind::AxisY };
             let scale = if x { &self.scales.x } else { &self.scales.y };
             let marks: Vec<&Mark> = self.marks.iter().filter(|m| m.kind == kind).collect();
@@ -359,7 +360,7 @@ impl Plot {
                 };
                 return anchor
                     .zip(self.axis_label(x))
-                    .map(|(anchor, label)| (anchor, label, scale.label_anchor))
+                    .map(|(anchor, label)| (None, anchor, label, scale.label_anchor))
                     .into_iter()
                     .collect();
             }
@@ -370,12 +371,14 @@ impl Plot {
             };
             marks
                 .into_iter()
-                .filter_map(|mark| {
+                .enumerate()
+                .filter_map(|(index, mark)| {
                     let label = match &mark.axis.label {
                         Some(label) => label.clone(),
                         None => self.scale_label(x),
                     }?;
                     Some((
+                        Some(index),
                         mark.axis.axis.flatten().unwrap_or(default),
                         label,
                         mark.axis.label_anchor.or(scale.label_anchor),
@@ -383,7 +386,7 @@ impl Plot {
                 })
                 .collect()
         };
-        for (anchor, label, label_anchor) in specs(false) {
+        for (index, anchor, label, label_anchor) in specs(false) {
             // Plot's `formatAxisLabel`: an ordinal scale has no direction, so
             // no arrow unless it has an interval.
             let ordinal = !continuous(&frame.y.scale);
@@ -417,6 +420,9 @@ impl Plot {
                 .y
                 .label_offset
                 .unwrap_or(if right { insets.right } else { insets.left } - 3.);
+            let start = audit
+                .as_ref()
+                .map(|_| crate::debug_dump::audit::position(canvas));
             crate::frame::paint_vertical_axis_label(
                 plot,
                 &insets,
@@ -427,8 +433,16 @@ impl Plot {
                 theme,
                 canvas,
             );
+            if let (Some(records), Some(index), Some(start)) = (audit.as_deref_mut(), index, start)
+                && let Some(mark) = records
+                    .iter_mut()
+                    .filter(|m| m.cell == 0 && m.kind == "axisY")
+                    .nth(index)
+            {
+                mark.label = start..crate::debug_dump::audit::position(canvas);
+            }
         }
-        for (anchor, label, label_anchor) in specs(true) {
+        for (index, anchor, label, label_anchor) in specs(true) {
             let arrow = self.scales.x.label_arrow.unwrap_or(true)
                 && (continuous(&frame.x.scale) || self.scales.x.interval.is_some())
                 && !label.contains(['↑', '↓', '→', '←']);
@@ -457,6 +471,9 @@ impl Plot {
                 .x
                 .label_offset
                 .unwrap_or(if top { insets.top } else { insets.bottom } - 3.);
+            let start = audit
+                .as_ref()
+                .map(|_| crate::debug_dump::audit::position(canvas));
             crate::frame::paint_horizontal_axis_label(
                 plot,
                 &insets,
@@ -467,6 +484,14 @@ impl Plot {
                 theme,
                 canvas,
             );
+            if let (Some(records), Some(index), Some(start)) = (audit.as_deref_mut(), index, start)
+                && let Some(mark) = records
+                    .iter_mut()
+                    .filter(|m| m.cell == 0 && m.kind == "axisX")
+                    .nth(index)
+            {
+                mark.label = start..crate::debug_dump::audit::position(canvas);
+            }
         }
     }
 }

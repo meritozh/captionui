@@ -1,7 +1,5 @@
 //! Plot's tree mark: `expand_tree`, which draws a hierarchy as links, dots and labels.
 
-use nsh_core::prelude::Hsla;
-
 use crate::mark::{Curve, Mark, MarkKind, MarkStyle, TextAnchor, TransformOptions};
 use crate::style::ColorChannel;
 
@@ -44,7 +42,6 @@ pub fn expand_tree(mark: Mark, spec: crate::hierarchy::TreeSpec) -> Vec<Mark> {
         .clone()
         .or(Some(ColorChannel::Field("node:internal".into())));
     let dx = if spec.right { -6. } else { 6. };
-    let halo = mark.style.text_stroke.or(Some(Hsla::white()));
     let mut labels = Vec::new();
     // Plot's `textLayout`: "mirrored" for its tree and cluster layouts,
     // "normal" (every label after its node) for any other.
@@ -74,7 +71,9 @@ pub fn expand_tree(mark: Mark, spec: crate::hierarchy::TreeSpec) -> Vec<Mark> {
         };
         text.style.text_anchor_set = true;
         text.style.dx = dx;
-        text.style.text_stroke = halo.filter(|c| c.a > 0.);
+        text.style.text_stroke = mark.style.text_stroke.filter(|c| c.a > 0.);
+        text.style.text_stroke_background =
+            mark.style.text_stroke_background || mark.style.text_stroke.is_none();
         labels.push(text);
     }
     let mut out = vec![link];

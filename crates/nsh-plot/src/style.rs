@@ -7,8 +7,8 @@
 
 use std::rc::Rc;
 
-use nsh_core::prelude::{Hsla, Point, Points as Pixels, SharedString, px};
 use crate::paint::PlotPath;
+use nsh_core::prelude::{Hsla, Point, Points as Pixels, SharedString, px};
 
 use crate::table::Table;
 use crate::value::Value;
@@ -29,6 +29,8 @@ pub enum ColorChannel {
     Field(SharedString),
     /// Plot's `currentColor`: the theme's foreground.
     Current,
+    /// The plot background, resolved at paint time.
+    Background,
     /// An accessor whose values go through the plot's color scale, Plot's
     /// `stroke: (d) => d.Close - d.Open`.
     Value(Rc<dyn Fn(&Table) -> Value>),
@@ -44,8 +46,14 @@ impl ColorChannel {
             ColorChannel::Accessor(accessor) => accessor(row),
             ColorChannel::Field(_) => Hsla::transparent_black(),
             ColorChannel::Current => Hsla::black(),
+            ColorChannel::Background => Hsla::white(),
             ColorChannel::Value(_) => Hsla::transparent_black(),
         }
+    }
+
+    // Theme references never participate in data scales or implied series.
+    pub(crate) fn uses_scale(&self) -> bool {
+        self.field().is_some() || matches!(self, Self::Value(_))
     }
 
     /// The field this channel colors by, when it is the field form.
@@ -92,9 +100,13 @@ impl From<&str> for ColorChannel {
         if text.eq_ignore_ascii_case("currentcolor") {
             return ColorChannel::Current;
         }
-        if text.starts_with("var(") {
-            // A CSS variable, as the docs use for the page background.
-            return ColorChannel::Constant(Hsla::white());
+        if let Some(var) = text.trim().strip_prefix("var(") {
+            let name = var.split([',', ')']).next().unwrap_or_default().trim();
+            return if name.starts_with("--vp-c-bg") || name == "--plot-background" {
+                Self::Background
+            } else {
+                Self::Current
+            };
         }
         match crate::css::parse(text) {
             Some(color) => ColorChannel::Constant(color),
@@ -105,6 +117,9 @@ impl From<&str> for ColorChannel {
 
 impl From<SharedString> for ColorChannel {
     fn from(field: SharedString) -> Self {
+        if field.trim().starts_with("var(") {
+            return Self::from(field.as_str());
+        }
         ColorChannel::Field(field)
     }
 }
@@ -130,6 +145,7 @@ impl std::fmt::Debug for ColorChannel {
             ColorChannel::Constant(color) => f.debug_tuple("Constant").field(color).finish(),
             ColorChannel::Accessor(_) => f.write_str("Accessor(..)"),
             ColorChannel::Field(name) => f.debug_tuple("Field").field(name).finish(),
+            ColorChannel::Background => f.write_str("Background"),
             ColorChannel::Current => f.write_str("Current"),
             ColorChannel::Value(_) => f.write_str("Value(..)"),
         }
@@ -529,6 +545,29 @@ where
 mod tests {
     use super::*;
     use nsh_core::prelude::{point, px};
+
+    #[test]
+    fn css_variables_are_theme_colors_without_scale_values() {
+        use crate::mark::{Mark, MarkKind, TextOptions};
+        for name in [
+            "var(--plot-background)",
+            "var(--vp-c-bg-alt)",
+            "var(--vp-c-bg-soft, white)",
+        ] {
+            let color = ColorChannel::from(name);
+            assert!(matches!(color, ColorChannel::Background));
+            assert!(!color.uses_scale());
+            let mark = Mark::new(MarkKind::Text).text_stroke(name);
+            assert_eq!(mark.style.halo(Hsla::black()), Some(Hsla::black()));
+        }
+        let halo = Mark::new(MarkKind::Text).text_stroke("var(--vp-c-text-2)");
+        assert!(!halo.style.text_stroke_background);
+        assert_ne!(halo.style.halo(Hsla::black()), Some(Hsla::black()));
+        assert!(matches!(
+            ColorChannel::from("var(--vp-c-text-2)"),
+            ColorChannel::Current
+        ));
+    }
 
     #[test]
     fn symbols_have_outlines() {

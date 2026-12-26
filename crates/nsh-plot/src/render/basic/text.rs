@@ -56,16 +56,14 @@ pub(super) fn draw_texts(prepared: &PreparedMark, ctx: &mut DrawContext<'_>) {
         if text.is_empty() {
             continue;
         }
-        let size = px(
-            prepared
-                .mark
-                .channels
-                .font_size
-                .as_ref()
-                .and_then(|ch| ch.read_direct(&row.row))
-                .filter(|s| *s > 0.)
-                .unwrap_or(default_size),
-        );
+        let size = px(prepared
+            .mark
+            .channels
+            .font_size
+            .as_ref()
+            .and_then(|ch| ch.read_direct(&row.row))
+            .filter(|s| *s > 0.)
+            .unwrap_or(default_size));
         // Plot splits on newlines and, given a `lineWidth` in ems, wraps.
         let mut lines: Vec<String> = Vec::new();
         for line in text.split('\n') {
@@ -120,14 +118,8 @@ pub(super) fn draw_texts(prepared: &PreparedMark, ctx: &mut DrawContext<'_>) {
             let y_line = top + i as f32 * line_height;
             // Plot's `textStroke`: a halo, painted as the glyphs offset in a
             // ring around their place, under the glyphs themselves.
-            if let Some(halo) = style.text_stroke {
-                let halo_label = Label::new(
-                    line.clone().into(),
-                    size,
-                    halo,
-                    weight,
-                    font.clone(),
-                );
+            if let Some(halo) = style.halo(ctx.theme.background) {
+                let halo_label = Label::new(line.clone().into(), size, halo, weight, font.clone());
                 let w = style.text_stroke_width / 2.;
                 for k in 0..8 {
                     let a = std::f32::consts::TAU * k as f32 / 8.;
@@ -142,23 +134,13 @@ pub(super) fn draw_texts(prepared: &PreparedMark, ctx: &mut DrawContext<'_>) {
             }
             let label = Label::new(line.into(), size, color, weight, font.clone());
             let y = y_line + (line_height - label.height.0) / 2.;
-            label.paint_at(
-                point(px(origin.x.0 + dx), px(y)),
-                align,
-                None,
-                ctx.canvas,
-            );
+            label.paint_at(point(px(origin.x.0 + dx), px(y)), align, None, ctx.canvas);
         }
     }
 }
 
 /// Wrap `text` to `ems` em-widths, at spaces, as Plot's `lineWidth` does.
-pub(super) fn wrap(
-    text: &str,
-    ems: f32,
-    size: f32,
-    font: &FontSpec,
-) -> Vec<String> {
+pub(super) fn wrap(text: &str, ems: f32, size: f32, font: &FontSpec) -> Vec<String> {
     let limit = ems * size;
     let measure = |text: &str| {
         Label::new(

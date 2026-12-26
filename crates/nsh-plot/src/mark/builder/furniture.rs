@@ -14,3 +14,12 @@ typed_marks! {
     /// The frame's outline, Plot's `frame`.
     FrameMark = Frame;
 }
+
+impl FrameMark {
+    /// Set top, right, bottom and left frame insets in pixels.
+    pub fn frame_insets(mut self, sides: [f32; 4]) -> Self {
+        use crate::mark::MarkOptions;
+        self.mark_mut().style.frame_insets = Some(sides);
+        self
+    }
+}

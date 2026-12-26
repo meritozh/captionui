@@ -23,10 +23,7 @@ pub(super) fn draw_lines(prepared: &PreparedMark, ctx: &mut DrawContext<'_>) {
                 // A scaled stroke without a value is undefined, and Plot
                 // drops the point as it drops a missing position.
                 let stroke_defined = match &prepared.mark.channels.stroke {
-                    Some(
-                        channel @ (crate::style::ColorChannel::Field(_)
-                        | crate::style::ColorChannel::Value(_)),
-                    ) => channel
+                    Some(channel) if channel.uses_scale() => channel
                         .scaled_value(&row.row)
                         .is_some_and(|value| !value.is_null()),
                     _ => true,

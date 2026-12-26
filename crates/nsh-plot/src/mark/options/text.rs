@@ -1,7 +1,5 @@
 //! Text and tip layout: format, anchors, font, line width, rotation and halo.
 
-use nsh_core::prelude::Hsla;
-
 use crate::mark::{FrameAnchor, LineAnchor, MarkOptions, TextAnchor};
 
 /// Text and tip layout: format, anchors, font, line width, rotation and halo.
@@ -97,7 +95,16 @@ pub trait TextOptions: MarkOptions {
 
     /// Plot's `textStroke`: a halo of `color` behind the glyphs.
     fn text_stroke(mut self, color: &str) -> Self {
-        self.mark_mut().style.text_stroke = crate::css::parse(color).or(Some(Hsla::white()));
+        let style = &mut self.mark_mut().style;
+        let is_bg_var = color
+            .trim()
+            .strip_prefix("var(")
+            .and_then(|rest| rest.split([',', ')']).next())
+            .map(str::trim)
+            .is_some_and(|name| name.starts_with("--vp-c-bg") || name == "--plot-background");
+        style.text_stroke_background = is_bg_var;
+        style.text_stroke =
+            Some(crate::css::parse(color).unwrap_or_else(nsh_core::prelude::Hsla::white));
         self
     }
 

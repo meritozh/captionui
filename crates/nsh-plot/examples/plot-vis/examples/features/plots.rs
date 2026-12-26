@@ -67,10 +67,7 @@ fn e05() -> Plot {
         )
 }
 
-/// The page's margin sliders start at 20, 20, 30 and 40. The outer frame's
-/// insets are per side in the docs (`insetTop: -marginTop`, …); the frame
-/// here takes one inset, so it uses the top margin's. Its stroke is the
-/// docs' `var(--vp-c-text-2)`, a gray.
+/// Each side of the outer frame extends to its corresponding margin.
 fn e06() -> Plot {
     let (margin_top, margin_right, margin_bottom, margin_left) = (20., 20., 30., 40.);
     Plot::plot()
@@ -79,12 +76,12 @@ fn e06() -> Plot {
         .margin_bottom(margin_bottom)
         .margin_left(margin_left)
         .grid(true)
-        .mark(
-            frame()
-                .stroke("gray")
-                .stroke_opacity(0.5)
-                .inset(-margin_top),
-        )
+        .mark(frame().stroke("gray").stroke_opacity(0.5).frame_insets([
+            -margin_top,
+            -margin_right,
+            -margin_bottom,
+            -margin_left,
+        ]))
         .mark(
             bar_y(data::alphabet())
                 .x("letter")

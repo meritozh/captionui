@@ -7,13 +7,11 @@ pub fn examples() -> Vec<Example> {
 }
 
 fn e01() -> Plot {
-    // Plot.dot(penguins, Plot.hexbin({r: "count"}, {...})): the hexbin
-    // transform feeding a dot's radius has no port; the hexbin mark bins the
-    // same lattice instead.
     Plot::plot().mark(hexgrid()).mark(
-        hexbin(data::penguins())
+        dot(data::penguins())
             .x("culmen_length_mm")
             .y("culmen_depth_mm")
-            .fill("currentColor"),
+            .fill("currentColor")
+            .hexbin_output("r", GroupReducer::Count),
     )
 }

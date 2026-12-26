@@ -6,10 +6,12 @@
 //! own ticks. An axis mark draws where its anchor says, or at the position
 //! its constant `x` (for `axisY`) or `y` (for `axisX`) names.
 
-use nsh_core::prelude::{Bounds, FontWeight, Hsla, Point, Points as Pixels, SharedString, point, px};
+use nsh_core::prelude::{
+    Bounds, FontWeight, Hsla, Point, Points as Pixels, SharedString, point, px,
+};
 
 use crate::frame::{Axis, AxisTick};
-use crate::mark::MarkKind;
+use crate::mark::{LineAnchor, MarkKind, TextAnchor};
 use crate::options::{AxisAnchor, Ticks};
 use crate::paint::{self, FontSpec, Label, TextAlign};
 use crate::render::PreparedMark;
@@ -131,90 +133,87 @@ fn draw_axis(prepared: &PreparedMark, ctx: &mut DrawContext<'_>, x: bool) {
         None => ctx.colors.default_fill(prepared, ctx.mark_index),
     };
     let fill = paint::alpha(fill, opacity * prepared.mark.style.fill_opacity);
+    let style = &prepared.mark.style;
+    let align = match (style.text_anchor_set, style.text_anchor) {
+        (true, TextAnchor::Start) => TextAlign::Left,
+        (true, TextAnchor::End) => TextAlign::Right,
+        (false, _) if !x && anchor == AxisAnchor::Right => TextAlign::Left,
+        (false, _) if !x => TextAlign::Right,
+        _ => TextAlign::Center,
+    };
+    let line_anchor = if style.line_anchor_set {
+        style.line_anchor
+    } else if !x {
+        LineAnchor::Middle
+    } else if anchor == AxisAnchor::Top {
+        LineAnchor::Bottom
+    } else {
+        LineAnchor::Top
+    };
+    let outward = matches!(anchor, AxisAnchor::Right | AxisAnchor::Bottom);
+    let direction = if outward { 1. } else { -1. };
+    let edge = if x {
+        plot.origin.y + px(placed.unwrap_or(if outward { plot.size.height.0 } else { 0. }))
+    } else {
+        plot.origin.x + px(placed.unwrap_or(if outward { plot.size.width.0 } else { 0. }))
+    };
     for (tick, index) in ticks(prepared, axis, x) {
         let stroke = paint::alpha(
             stroke_color(prepared, ctx, index),
-            opacity * prepared.mark.style.stroke_opacity,
+            opacity * style.stroke_opacity,
         );
-        // A label may run to several lines, Plot's `Jan\n2021`.
-        let lines: Vec<Label> = tick
-            .label
-            .split('\n')
-            .map(|line| {
-                Label::new(
-                    line.to_string().into(),
-                    size,
+        let at = |distance: f32| {
+            let edge = edge + px(distance * direction);
+            if x {
+                point(plot.origin.x + px(tick.position), edge)
+            } else {
+                point(edge, plot.origin.y + px(tick.position))
+            }
+        };
+        if tick_size > 0. && stroke.a > 0. {
+            paint::paint_stroke(&[at(0.), at(tick_size)], 1., stroke, ctx.canvas);
+        }
+        if tick.label.is_empty() || fill.a <= 0. {
+            continue;
+        }
+        let mut origin = at(tick_size.max(0.) + tick_padding);
+        let lines = tick.label.split('\n');
+        let height = size * lines.clone().count() as f32;
+        origin.y -= match line_anchor {
+            LineAnchor::Top => px(0.),
+            LineAnchor::Middle => height / 2.,
+            LineAnchor::Bottom => height,
+        };
+        for line in lines {
+            let label = Label::new(
+                line.to_string().into(),
+                size,
+                fill,
+                FontWeight::NORMAL,
+                font.clone(),
+            );
+            // Preserve the vertical reach of a rotated tick about its anchor.
+            let mut pos = origin;
+            if let Some(degrees) = options.tick_rotate.filter(|d| d.abs() > 1.) {
+                pos.y += px(label.width.0 * degrees.to_radians().sin().abs() / 2.);
+            }
+            if let Some(halo) = style.halo(ctx.theme.background) {
+                paint::paint_outlined_text(
+                    line,
+                    size.0,
                     fill,
-                    FontWeight::NORMAL,
-                    font.clone(),
-                )
-            })
-            .collect();
-        let n = lines.len() as f32;
-        if x {
-            let top = anchor == AxisAnchor::Top;
-            let edge = match placed {
-                Some(y) => plot.origin.y + px(y),
-                None if top => plot.origin.y,
-                None => plot.origin.y + plot.size.height,
-            };
-            let direction = if top { -1. } else { 1. };
-            let tx = plot.origin.x + px(tick.position);
-            if tick_size > 0. && stroke.a > 0. {
-                paint::paint_stroke(
-                    &[point(tx, edge), point(tx, edge + px(tick_size * direction))],
-                    1.,
-                    stroke,
+                    paint::alpha(halo, opacity),
+                    style.text_stroke_width,
+                    &ctx.theme.font_family,
+                    point(pos.x, pos.y + label.baseline()),
+                    align,
+                    nsh_core::canvas::CanvasTextBaseline::Alphabetic,
                     ctx.canvas,
                 );
+            } else {
+                label.paint_at(pos, align, None, ctx.canvas);
             }
-            if !tick.label.is_empty() && fill.a > 0. {
-                let offset = tick_size.max(0.) + tick_padding;
-                for (i, label) in lines.iter().enumerate() {
-                    let ty = if top {
-                        edge - px(offset) - label.height * (n - i as f32)
-                    } else {
-                        edge + px(offset) + label.height * i as f32
-                    };
-                    paint_rotated(
-                        label,
-                        point(tx, ty),
-                        TextAlign::Center,
-                        options.tick_rotate,
-                        ctx,
-                    );
-                }
-            }
-        } else {
-            let right = anchor == AxisAnchor::Right;
-            let edge = match placed {
-                Some(x) => plot.origin.x + px(x),
-                None if right => plot.origin.x + plot.size.width,
-                None => plot.origin.x,
-            };
-            let direction = if right { 1. } else { -1. };
-            let ty = plot.origin.y + px(tick.position);
-            if tick_size > 0. && stroke.a > 0. {
-                paint::paint_stroke(
-                    &[point(edge, ty), point(edge + px(tick_size * direction), ty)],
-                    1.,
-                    stroke,
-                    ctx.canvas,
-                );
-            }
-            if !tick.label.is_empty() && fill.a > 0. {
-                let offset = tick_size.max(0.) + tick_padding;
-                let align = if right {
-                    TextAlign::Left
-                } else {
-                    TextAlign::Right
-                };
-                for (i, label) in lines.iter().enumerate() {
-                    let top = ty - size * n / 2. + label.height * i as f32;
-                    let origin = point(edge + px(offset * direction), top);
-                    paint_rotated(label, origin, align, options.tick_rotate, ctx);
-                }
-            }
+            origin.y += label.height;
         }
     }
 }
@@ -222,26 +221,6 @@ fn draw_axis(prepared: &PreparedMark, ctx: &mut DrawContext<'_>, x: bool) {
 /// The empty record a constant channel reads.
 fn empty_row() -> crate::table::Table {
     crate::table::Table::empty()
-}
-
-/// Paint a tick label; a rotated one pivots on its anchor.
-fn paint_rotated(
-    label: &Label,
-    origin: Point<Pixels>,
-    align: TextAlign,
-    rotate: Option<f32>,
-    ctx: &mut DrawContext<'_>,
-) {
-    // GPUI cannot rotate shaped text, so a rotated label stands its glyphs
-    // off the axis by its rotation's vertical reach instead.
-    let origin = match rotate {
-        Some(degrees) if degrees.abs() > 1. => {
-            let reach = label.width.0 * degrees.to_radians().sin().abs() / 2.;
-            point(origin.x, origin.y + px(reach))
-        }
-        _ => origin,
-    };
-    label.paint_at(origin, align, None, ctx.canvas);
 }
 
 fn draw_grid(prepared: &PreparedMark, ctx: &mut DrawContext<'_>, x: bool) {
@@ -280,11 +259,11 @@ fn draw_grid(prepared: &PreparedMark, ctx: &mut DrawContext<'_>, x: bool) {
 fn draw_frame(prepared: &PreparedMark, ctx: &mut DrawContext<'_>) {
     let plot = ctx.frame.plot;
     let style = &prepared.mark.style;
-    let inset = style.inset.unwrap_or(0.);
-    let (left, top) = (plot.origin.x + px(inset), plot.origin.y + px(inset));
+    let [t, r, b, l] = style.frame_insets.unwrap_or([style.inset.unwrap_or(0.); 4]);
+    let (left, top) = (plot.origin.x + px(l), plot.origin.y + px(t));
     let (right, bottom) = (
-        plot.origin.x + plot.size.width - px(inset),
-        plot.origin.y + plot.size.height - px(inset),
+        plot.origin.x + plot.size.width - px(r),
+        plot.origin.y + plot.size.height - px(b),
     );
     let row = prepared
         .rows
@@ -351,11 +330,7 @@ fn draw_frame(prepared: &PreparedMark, ctx: &mut DrawContext<'_>) {
 
 impl Axis {
     /// A tick label as this axis formats it, under a mark's own options.
-    pub fn format(
-        &self,
-        value: &Value,
-        options: &crate::options::ScaleOptions,
-    ) -> SharedString {
+    pub fn format(&self, value: &Value, options: &crate::options::ScaleOptions) -> SharedString {
         match &options.tick_format {
             Some(format) => format.format(value).into(),
             None => match self.ticks.iter().find(|t| t.value.key() == value.key()) {

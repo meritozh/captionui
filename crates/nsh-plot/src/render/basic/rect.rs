@@ -1,9 +1,9 @@
-//! Plot's `rect` and `cell`, and the blending of overlapping rects.
+//! Plot's `rect` and `cell`, and their pixel geometry.
 
-use nsh_core::prelude::{Bounds, Hsla, Points as Pixels, point, px};
+use nsh_core::prelude::{point, px};
 
 use crate::mark::MarkKind;
-use crate::paint::{self, PlotCanvas};
+use crate::paint;
 use crate::render::PreparedMark;
 use crate::scale::PositionScale;
 
@@ -11,9 +11,6 @@ use super::{Colors, DrawContext};
 
 pub(super) fn draw_rects(prepared: &PreparedMark, ctx: &mut DrawContext<'_>) {
     let colors = Colors::resolve(prepared, ctx);
-    // With a `mixBlendMode`, the pieces painted so far with the opaque color
-    // each shows, so an overlap paints its blend.
-    let mut blended = BlendedPieces::new(prepared.mark.style.mix_blend_mode, ctx.theme.background);
     ctx.clipped(|ctx| {
         for (index, row) in prepared.rows.iter().enumerate() {
             // Under a projection, Plot projects the corners (x1, y1) and
@@ -83,9 +80,7 @@ pub(super) fn draw_rects(prepared: &PreparedMark, ctx: &mut DrawContext<'_>) {
             // Plot's rect fills nothing when given only a stroke.
             if !(prepared.mark.channels.stroke.is_some() && prepared.mark.channels.fill.is_none()) {
                 let color = paint::alpha(colors.fill(index), ctx.row_fill_opacity(prepared, row));
-                if !blended.paint(rect, color, ctx.canvas) {
-                    paint::paint_rect(rect, prepared.mark.style.corner_radius, color, ctx.canvas);
-                }
+                paint::paint_rect(rect, prepared.mark.style.corner_radius, color, ctx.canvas);
             }
             if prepared.mark.channels.stroke.is_some() {
                 paint::paint_rect_outline(
@@ -100,64 +95,6 @@ pub(super) fn draw_rects(prepared: &PreparedMark, ctx: &mut DrawContext<'_>) {
     });
 }
 
-/// Rect fills under a CSS `mix-blend-mode`, which GPUI cannot composite: the
-/// pieces painted so far, each with the opaque color it shows over the
-/// background. A new rect paints its blend over the background, then over
-/// every piece it overlaps, in painting order so the topmost piece wins, as
-/// the browser composites the mark's group.
-struct BlendedPieces {
-    mode: Option<crate::mark::BlendMode>,
-    background: Hsla,
-    pieces: Vec<(Bounds<Pixels>, Hsla)>,
-}
-
-impl BlendedPieces {
-    fn new(mode: Option<crate::mark::BlendMode>, background: Hsla) -> Self {
-        Self {
-            mode,
-            background: paint::alpha(background, 1.),
-            pieces: Vec::new(),
-        }
-    }
-
-    /// `color` blended onto the opaque `backdrop`, opaque.
-    fn blend(mode: crate::mark::BlendMode, backdrop: Hsla, color: Hsla) -> Hsla {
-        let (b, s) = (backdrop.to_rgb(), color.to_rgb());
-        let a = s.a;
-        let mix = |b: f32, s: f32| (1. - a) * b + a * mode.channel(b, s);
-        Hsla::from(nsh_core::prelude::Rgba {
-            r: mix(b.r, s.r),
-            g: mix(b.g, s.g),
-            b: mix(b.b, s.b),
-            a: 1.,
-        })
-    }
-
-    /// Paint `rect` blended, returning whether the mark blends at all.
-    fn paint(&mut self, rect: Bounds<Pixels>, color: Hsla, canvas: &mut PlotCanvas) -> bool {
-        let Some(mode) = self.mode else {
-            return false;
-        };
-        let base = Self::blend(mode, self.background, color);
-        paint::paint_rect(rect, 0., base, canvas);
-        let mut added = vec![(rect, base)];
-        for (piece, shown) in &self.pieces {
-            if !piece.intersects(&rect) {
-                continue;
-            }
-            let overlap = piece.intersect(&rect);
-            if overlap.size.width <= px(0.) || overlap.size.height <= px(0.) {
-                continue;
-            }
-            let over = Self::blend(mode, *shown, color);
-            paint::paint_rect(overlap, 0., over, canvas);
-            added.push((overlap, over));
-        }
-        self.pieces.extend(added);
-        true
-    }
-}
-
 pub(super) fn draw_cells(prepared: &PreparedMark, ctx: &mut DrawContext<'_>) {
     let colors = Colors::resolve(prepared, ctx);
     ctx.clipped(|ctx| {
@@ -169,10 +106,7 @@ pub(super) fn draw_cells(prepared: &PreparedMark, ctx: &mut DrawContext<'_>) {
             // `cell` given only x), one without an x its width.
             let no_y = prepared.mark.kind == MarkKind::CellX || row.y_value().is_null();
             let no_x = prepared.mark.kind == MarkKind::CellY || row.x_value().is_null();
-            let (plot_w, plot_h) = (
-                ctx.frame.plot.size.width.0,
-                ctx.frame.plot.size.height.0,
-            );
+            let (plot_w, plot_h) = (ctx.frame.plot.size.width.0, ctx.frame.plot.size.height.0);
             let (x0, width) = if no_x {
                 (plot_w / 2., plot_w)
             } else {

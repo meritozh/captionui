@@ -117,9 +117,6 @@ fn e05() -> Plot {
 }
 
 /// `Plot.barY(olympians, Plot.groupX({y2: "count"}, {x: "sport", fill: "sex", mixBlendMode: "multiply"}))`
-///
-/// Gap: a `y2` group output on a bar draws zero-height bars (the bar's
-/// interval never reaches down to zero), and `mixBlendMode` is missing.
 fn e06() -> Plot {
     Plot::plot()
         .margin_bottom(100.)
@@ -131,7 +128,8 @@ fn e06() -> Plot {
                 .x("sport")
                 .fill("sex")
                 .group_x()
-                .group_output("y2", GroupReducer::Count),
+                .group_output("y2", GroupReducer::Count)
+                .mix_blend_mode(BlendMode::Multiply),
         )
         .mark(rule_y([0.]))
 }

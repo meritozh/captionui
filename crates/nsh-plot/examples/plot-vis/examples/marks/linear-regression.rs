@@ -22,10 +22,9 @@ fn e01() -> Plot {
         )
 }
 
-/// The docs' slider `m` starts at zero, so `cars.slice(0, m)` is empty: the
-/// faded dots alone.
+/// Start the static example partway through the slider so the fit is visible.
 fn e02() -> Plot {
-    let m = 0;
+    let m = 50;
     let first: Dataset = data::cars().rows().iter().take(m).cloned().collect();
     Plot::plot()
         .mark(

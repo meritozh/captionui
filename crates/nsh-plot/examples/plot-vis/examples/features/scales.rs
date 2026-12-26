@@ -285,20 +285,33 @@ fn e28() -> Plot {
         ))
 }
 
-/// `Plot.binX({y: "proportion", fill: "x"}, …)`: there is no `proportion`
-/// reducer nor a bin's `x` as a reducer here, so the bins count and each
-/// takes its mean anomaly as its fill.
+/// Color each bin by its x midpoint and show its share of all observations.
 fn e29() -> Plot {
+    let data = data::gistemp();
+    let anomalies: Vec<_> = data
+        .rows()
+        .iter()
+        .filter_map(|row| row.number("Anomaly"))
+        .collect();
+    let edges = nsh_plot::transform::BinEdges::of(&anomalies, Thresholds::Auto)
+        .expect("GISTEMP contains finite anomalies");
+    let midpoint = GroupReducer::custom(move |values, _| {
+        let Some(x) = values.first().and_then(Value::as_number) else {
+            return Value::Null;
+        };
+        let (lo, hi) = edges.bounds(edges.slot(x));
+        Value::Number((lo + hi) / 2.)
+    });
     Plot::plot()
         .y(|y| y.percent(true))
         .color(|c| c.scheme("BuRd"))
         .mark(
-            rect_y(data::gistemp())
+            rect_y(data)
                 .x("Anomaly")
                 .fill("Anomaly")
                 .bin(Thresholds::Auto)
-                .bin_output("y", GroupReducer::Count)
-                .bin_output("fill", GroupReducer::Mean),
+                .bin_output("y", GroupReducer::Proportion)
+                .bin_output("fill", midpoint),
         )
         .mark(rule_y([0.]))
 }
@@ -488,4 +501,22 @@ fn e36() -> Plot {
     cell_x(["apple", "apple", "orange", "pear", "orange"])
         .plot()
         .color(|c| c.scheme("Tableau10").domain(["apple", "orange", "pear"]))
+}
+
+#[test]
+fn anomaly_bins_partition_the_population_and_use_midpoint_colors() {
+    let dump = e29().debug_dump(640.);
+    let mut total = 0.;
+    for row in dump.lines().filter(|line| line.contains(" fill=")) {
+        let number = |key: &str| {
+            row.split_whitespace()
+                .find_map(|field| field.strip_prefix(key))
+                .unwrap()
+                .parse::<f64>()
+                .unwrap()
+        };
+        total += number("y=");
+        assert!((number("fill=") - (number("x1=") + number("x2=")) / 2.).abs() < 1e-10);
+    }
+    assert!((total - 1.).abs() < 1e-10);
 }

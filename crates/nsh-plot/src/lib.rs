@@ -35,6 +35,8 @@
 pub mod auto;
 pub mod css;
 mod debug_dump;
+#[doc(hidden)]
+pub use debug_dump::audit::MarkAudit;
 pub mod delaunay;
 pub mod density;
 pub mod facet;
@@ -105,6 +107,7 @@ pub use plot::{Interaction, LegendPosition, Plot, PlotTitle};
 pub use projection::{Equirectangular, Mercator, Projection, centroid, geojson_rings};
 pub use render::stack::{NormalizeBasis, Offset, StackAnchor, StackOrder};
 pub use retained::RetainedPlot;
+pub use plot::element::PointerMatch;
 pub use theme::PlotTheme;
 
 /// An image ready for an `image` or `raster` mark: its intrinsic pixel

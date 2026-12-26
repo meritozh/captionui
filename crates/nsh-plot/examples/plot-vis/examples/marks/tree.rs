@@ -43,7 +43,7 @@ fn e01() -> Plot {
         .margin(10.)
         .margin_left(40.)
         .margin_right(120.)
-        .mark(tree_of(gods(), TreeSpec::default()).text_stroke("white"))
+        .mark(tree_of(gods(), TreeSpec::default()).text_stroke("var(--vp-c-bg)"))
 }
 
 /// `Plot.tree(flare, {path: "name", delimiter: ".", textStroke: …})`
@@ -55,7 +55,7 @@ fn e02() -> Plot {
         .margin_right(160.)
         .width(688.)
         .height(1800.)
-        .mark(tree_of(data::flare(), flare_spec()).text_stroke("white"))
+        .mark(tree_of(data::flare(), flare_spec()).text_stroke("var(--vp-c-bg)"))
 }
 
 /// `Plot.cluster(flare, {path: "name", treeSort: "node:height", delimiter: ".", …})`
@@ -75,7 +75,7 @@ fn e03() -> Plot {
                     ..flare_spec()
                 },
             )
-            .text_stroke("white"),
+            .text_stroke("var(--vp-c-bg)"),
         )
 }
 

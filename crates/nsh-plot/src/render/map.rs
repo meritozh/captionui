@@ -80,7 +80,7 @@ pub(super) fn apply_maps(source: &Dataset, mark: &Mark) -> (Dataset, Mark) {
                 "stroke" => c.stroke.as_ref(),
                 _ => None,
             }
-            .filter(|ch| matches!(ch, ColorChannel::Field(_) | ColorChannel::Value(_)));
+            .filter(|ch| ch.uses_scale());
             let number = match name {
                 "r" => c.r.as_ref(),
                 "opacity" => c.opacity.as_ref(),

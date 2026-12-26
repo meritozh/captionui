@@ -157,19 +157,12 @@ fn e08() -> Plot {
     )
 }
 
-/// Gap: the dodge packs every dot at one radius, not each dot's own `r`, so
-/// the variable-size IPO bubbles overlap; `insetRight` is missing; the text
-/// mark's `filter` is done on the data.
 fn e09() -> Plot {
-    let big = Dataset::new(
-        ipos()
-            .rows()
-            .iter()
-            .filter(|d| d.num("rMVOP") > 5e3)
-            .cloned(),
-    );
+    // Pack the identical rows in both layers. Filtering before the
+    // dodge would give the labels a different pile and radius scale.
     Plot::plot()
         .height(790.)
+        .inset_right(10.)
         .mark(
             dot_x(ipos())
                 .x("date")
@@ -185,25 +178,34 @@ fn e09() -> Plot {
                 .dodge(dodge_y()),
         )
         .mark(
-            text_x(big)
+            text_x(ipos())
                 .x("date")
-                .text(|d: &Table| Value::text(format!("{:.0}", d.num("rMVOP") / 1e3)))
-                .fill("white")
+                .r("rMVOP")
+                .text(|d: &Table| {
+                    if d.num("rMVOP") > 5e3 {
+                        Value::text(format!("{:.0}", d.num("rMVOP") / 1e3))
+                    } else {
+                        Value::Null
+                    }
+                })
+                .fill("var(--vp-c-bg)")
                 .dodge(dodge_y()),
         )
 }
 
-/// Gap: a per-datum `fontSize` channel and a dodge sized by `r` are missing;
-/// the labels pack at one radius and one size.
 fn e10() -> Plot {
-    Plot::plot().height(790.).mark(
-        text_x(ipos())
-            .x("date")
-            .r("rMVOP")
-            .text(|d: &Table| Value::text(format!("{:.1}", d.num("rMVOP") / 1e3)))
-            .tip_title("NAME")
-            .dodge(dodge_y()),
-    )
+    Plot::plot()
+        .height(790.)
+        .inset_right(10.)
+        .mark(
+            text_x(ipos())
+                .x("date")
+                .r("rMVOP")
+                .text(|d: &Table| Value::text(format!("{:.1}", d.num("rMVOP") / 1e3)))
+                .font_size_channel(|d: &Table| ((d.num("rMVOP") / 1e3).cbrt() * 6.).min(22.) as f32)
+                .tip_title("NAME")
+                .dodge(dodge_y()),
+        )
 }
 
 /// `Plot.dotX(cars, Plot.dodgeY({x: "weight (lb)", …, sort: "weight (lb)"}))`
@@ -229,4 +231,27 @@ fn e12() -> Plot {
             .reverse()
             .dodge(dodge_y()),
     )
+}
+
+#[test]
+fn short_frames_preserve_requested_dodge_padding() {
+    use nsh_core::prelude::{Bounds, point, px, size};
+    let plot = Plot::plot().mark(dot_x([1., 1.]).r(3.).dodge(Dodge {
+        padding: 2.,
+        ..dodge_y()
+    }));
+    let dump = plot.debug_dump_frame(Bounds::new(point(px(0.), px(0.)), size(px(640.), px(40.))));
+    let offsets: Vec<f32> = dump
+        .lines()
+        .filter_map(|line| {
+            line.split_once("dodge_offset=Some(")?
+                .1
+                .split_once(')')?
+                .0
+                .parse()
+                .ok()
+        })
+        .collect();
+    assert_eq!(offsets.len(), 2);
+    assert_eq!(offsets[0] - offsets[1], 8.);
 }

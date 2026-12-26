@@ -91,7 +91,7 @@ fn e02() -> Plot {
             text(gods())
                 .tree_node(TreeSpec::default())
                 .text(Channel::Field("node:name".into()))
-                .text_stroke("white")
+                .text_stroke("var(--vp-c-bg)")
                 .fill("currentColor")
                 .dx(6.),
         )

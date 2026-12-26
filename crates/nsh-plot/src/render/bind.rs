@@ -114,8 +114,8 @@ pub(super) fn bind_outputs(mark: &Mark) -> Option<Mark> {
         if colors.iter().any(|(name, c)| is_output(name) && implies(c)) {
             let mut next = colors.iter().filter(|(name, _)| !is_output(name));
             let z = next.find_map(|(_, c)| match c {
-                Some(ColorChannel::Field(f)) => Some(Channel::Field(f.clone())),
                 Some(ColorChannel::Value(a)) => Some(Channel::Accessor(a.clone())),
+                Some(c) => c.field().cloned().map(Channel::Field),
                 _ => None,
             });
             mark.channels.z = z;

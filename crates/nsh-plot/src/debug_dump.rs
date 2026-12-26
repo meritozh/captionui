@@ -8,6 +8,8 @@
 //! coordinates and a geometry key prints as null (the color scales print
 //! through `Debug`, whose keys a color channel never makes geometries).
 
+pub(crate) mod audit;
+
 use std::fmt::Write;
 
 use nsh_core::prelude::{Bounds, Hsla, Points as Pixels};

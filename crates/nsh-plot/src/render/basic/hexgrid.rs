@@ -12,7 +12,10 @@ use super::DrawContext;
 pub(super) fn draw_hexgrid(prepared: &PreparedMark, ctx: &mut DrawContext<'_>) {
     let style = &prepared.mark.style;
     let plot = ctx.frame.plot;
-    let color = style.stroke;
+    let color = prepared.mark.channels.stroke.as_ref().map_or_else(
+        || ctx.default_stroke(prepared),
+        |channel| ctx.colors.channel(channel, &crate::table::Table::default()),
+    );
     // A pointy-top hexagon: `binWidth` is its horizontal width, twice its
     // circumradius.
     let rx = style.bin_width.max(1.) / 2.;

@@ -55,7 +55,7 @@ fn e01() -> Plot {
                 .y("R90_10_2015")
                 .text("nyt_display")
                 .fill("currentColor")
-                .stroke("white")
+                .text_stroke("var(--vp-c-bg)")
                 .dy(-6.),
         )
 }

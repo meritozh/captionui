@@ -18,6 +18,48 @@ use crate::value::Value;
 /// GPUI Base's `TEXT_GAP` for the axis labels it draws.
 const AXIS_LABEL_GAP: f32 = 4.;
 
+/// Resolved axisFx text already includes tick padding, offsets and formatting.
+/// Only grow the figure by the part that does not fit in the existing margin.
+fn wrapped_facet_overflow(
+    facets: &[Vec<PreparedMark>],
+    top: f32,
+    bottom: f32,
+    theme: &PlotTheme,
+) -> [f32; 2] {
+    use crate::mark::{Axis, FrameAnchor, LineAnchor};
+    let mut extra = [0_f32; 2];
+    let font = std::cell::LazyCell::new(|| {
+        let family = theme.font_family.clone();
+        crate::paint::FontSpec::new(family)
+    });
+    for prepared in facets.iter().flatten() {
+        let mark = &prepared.mark;
+        let style = &mark.style;
+        let (Some(Axis::X), Some(ems), Some(text)) =
+            (mark.facet_axis, style.line_width, &mark.channels.text)
+        else {
+            continue;
+        };
+        let size = style.font_size.unwrap_or(10.);
+        for row in &prepared.rows {
+            let label = text.read(&row.row).label();
+            let height = crate::render::basic::wrapped_height(&label, ems, size, &font);
+            let start = style.dy
+                - match style.line_anchor {
+                    LineAnchor::Top => 0.,
+                    LineAnchor::Middle => height / 2.,
+                    LineAnchor::Bottom => height,
+                };
+            match style.frame_anchor {
+                Some(FrameAnchor::Top) => extra[0] = extra[0].max(-start - top),
+                Some(FrameAnchor::Bottom) => extra[1] = extra[1].max(start + height - bottom),
+                _ => {}
+            }
+        }
+    }
+    extra
+}
+
 impl Plot {
     /// The height the figure takes at `width`: the chart's height (its
     /// [`Plot::height`], or Plot's `autoHeight` — 400-odd pixels for a
@@ -31,6 +73,10 @@ impl Plot {
     /// [`Plot::natural_height`] with the pipeline's result it worked from,
     /// which reads neither the width nor the theme.
     pub(crate) fn natural_height_prepared(&self, width: f32) -> (f32, Prepared) {
+        self.measure_height(width, &PlotTheme::current())
+    }
+
+    pub(crate) fn measure_height(&self, width: f32, theme: &PlotTheme) -> (f32, Prepared) {
         let (grid, facets, populated) = self.prepare_marks();
         let [mt, mr, mb, ml] = self.plot_margins(&grid);
         // The x and y values the scales read are gathered only by the
@@ -142,7 +188,8 @@ impl Plot {
             chart
         };
         // The figure's extras: the title, legend and caption bands.
-        let mut extras = 0.;
+        let [above, below] = wrapped_facet_overflow(&facets, mt, mb, theme);
+        let mut extras = above + below;
         if self.title.text.is_some() {
             extras += 13. + 6.;
             if self.title.subtitle.is_some() {
@@ -176,11 +223,12 @@ impl Plot {
         width: f32,
     ) -> (Insets, Insets) {
         let margins = self.plot_margins(grid);
+        let [above, below] = wrapped_facet_overflow(facets, margins[0], margins[2], theme);
         let _ = AXIS_LABEL_GAP;
         let mut insets = Insets {
-            top: margins[0],
+            top: margins[0] + above,
             right: margins[1],
-            bottom: margins[2],
+            bottom: margins[2] + below,
             left: margins[3],
         };
         // Plot draws a facet's axes at the grid's edges, in the margins, so a
@@ -207,12 +255,8 @@ impl Plot {
             match self.legend_position() {
                 LegendPosition::Top => insets.top += band,
                 LegendPosition::Bottom => insets.bottom += band,
-                LegendPosition::Left => {
-                    insets.left += self.legend_width(theme, &legend_entries)
-                }
-                LegendPosition::Right => {
-                    insets.right += self.legend_width(theme, &legend_entries)
-                }
+                LegendPosition::Left => insets.left += self.legend_width(theme, &legend_entries),
+                LegendPosition::Right => insets.right += self.legend_width(theme, &legend_entries),
                 LegendPosition::None => {}
             }
         }

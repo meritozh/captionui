@@ -100,6 +100,17 @@ typed_marks! {
     BollingerYMark = BollingerY;
 }
 
+impl BarYMark {
+    /// Fill each bar from top to bottom with relative color stops.
+    pub fn vertical_gradient(
+        mut self,
+        stops: impl Into<std::rc::Rc<[(f32, nsh_core::prelude::Hsla)]>>,
+    ) -> Self {
+        use crate::mark::MarkOptions;
+        self.mark_mut().style.bar_gradient = Some(stops.into());
+        self
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;

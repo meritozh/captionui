@@ -125,7 +125,7 @@ fn e04() -> Plot {
         .mark(
             axis_y()
                 .text_anchor(TextAnchor::Start)
-                .fill("white")
+                .fill("var(--vp-c-bg)")
                 .dx(14.),
         )
 }
@@ -142,8 +142,7 @@ fn e05() -> Plot {
 fn e06() -> Plot {
     Plot::plot()
         .margin_left(0.)
-        // `insetLeft: 36` reserves space for the inset labels; only a
-        // symmetric inset is available.
+        .inset_left(36.)
         .x(|x| x.no_label().round(true))
         .y(|y| y.round(true))
         .mark(grid_y().dash([0.75, 2.]).stroke_opacity(1.))
@@ -249,13 +248,22 @@ fn e12() -> Plot {
 }
 
 fn e13() -> Plot {
-    // `style: "background: #777;"` and the text halo
-    // (`textStroke`, `textStrokeWidth`, `textStrokeOpacity`) have no
-    // equivalent.
+    // Fill the entire figure, placing the axis above its 30px label band.
     Plot::plot()
         .height(40.)
+        .margin(0.)
+        .inset_left(20.)
+        .inset_right(20.)
         .x(|x| x.domain([0., 100.]))
-        .mark(axis_x().fill("black").stroke("white"))
+        .mark(frame().fill("#777"))
+        .mark(
+            axis_x()
+                .dy(-30.)
+                .fill("black")
+                .stroke("white")
+                .text_stroke("#ffffff99")
+                .text_stroke_width(3.),
+        )
 }
 
 fn e14() -> Plot {
@@ -314,4 +322,93 @@ fn e16() -> Plot {
         .mark(axis(AxisAnchor::Right, "right-top", LabelAnchor::End))
         .mark(axis(AxisAnchor::Right, "right-center", LabelAnchor::Center).tick_values(no_ticks()))
         .mark(axis(AxisAnchor::Right, "right-bottom", LabelAnchor::Start).tick_values(no_ticks()))
+}
+
+#[test]
+fn offsets_and_axis_labels_fit_the_figure() {
+    use nsh_core::canvas::{CanvasOp, CanvasTextAlign, Num};
+    use nsh_core::prelude::{Size, px};
+    use nsh_plot::PlotTheme;
+
+    let examples = crate::examples::examples();
+    let draw = |id: &str| {
+        let example = examples.iter().find(|e| e.id() == id).unwrap();
+        let mut plot = (example.build)();
+        let height = plot.natural_height(640.);
+        let drawing =
+            plot.render_drawing(Size::new(px(640.), px(height)), &PlotTheme::default(), 2.);
+        (height, drawing)
+    };
+    let (_, bars) = draw("features-plots-05");
+    let rects: Vec<_> = bars
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            CanvasOp::FillRect([Num::Const(x), Num::Const(y), ..]) => Some((*x, *y)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(rects.len(), 52);
+    for ((x, y), (u, v)) in rects[..26].iter().zip(&rects[26..]) {
+        assert!((x - u - 4.).abs() < 0.001 && (y - v - 4.).abs() < 0.001);
+    }
+    for id in [
+        "marks-axis-04",
+        "marks-axis-06",
+        "marks-axis-08",
+        "marks-axis-13",
+        "marks-waffle-05",
+    ] {
+        let (height, drawing) = draw(id);
+        let mut labels = 0;
+        let mut align = None;
+        let mut found_tick = false;
+        for op in drawing.ops.iter() {
+            if let CanvasOp::TextAlign(value) = op {
+                align = Some(*value);
+            }
+            if let CanvasOp::FillText {
+                x: Num::Const(x),
+                y: Num::Const(y),
+                text,
+                ..
+            } = op
+            {
+                labels += 1;
+                match (id, text.trim()) {
+                    ("marks-axis-04", "🍌 banana") | ("marks-axis-08", "Feb") => {
+                        assert_eq!(align, Some(CanvasTextAlign::Left));
+                        found_tick = true;
+                    }
+                    ("marks-axis-06", "100") => {
+                        assert_eq!(*x, 35.);
+                        found_tick = true;
+                    }
+                    ("marks-waffle-05", line) if line.ends_with("online") => found_tick = true,
+                    ("marks-axis-13", "100") => found_tick = true,
+                    _ => {}
+                }
+                assert!(
+                    (0. ..=640.).contains(x) && (0. ..=height).contains(y),
+                    "{id} {text} at {x},{y} outside 640x{height}"
+                );
+            }
+        }
+        assert!(
+            found_tick,
+            "{id} missing expected tick among {labels} labels"
+        );
+        if id == "marks-axis-13" {
+            assert!(
+                drawing
+                    .ops
+                    .iter()
+                    .any(|op| matches!(op, CanvasOp::StrokeText { .. }))
+            );
+            assert!(drawing.ops.iter().any(|op| matches!(
+                op,
+                CanvasOp::FillRect([_, _, Num::Const(640.), Num::Const(40.)])
+            )));
+        }
+    }
 }

@@ -2,7 +2,7 @@
 //! `examples/plot-vis/data/` the way the docs load them:
 //! `d3.csv(url, d3.autoType)`.
 //!
-//! The files are copied from Observable Plot's repository
+//! Except for the USGS snapshot, the files are copied from Observable Plot's repository
 //! (`docs/public/data/`). Each loader parses its file once per thread and
 //! hands out a cheap clone.
 
@@ -79,6 +79,9 @@ csv_datasets! {
     dji => "dji.csv",
     /// Miles driven and the price of gas, 1956–2010.
     driving => "driving.csv",
+    /// USGS snapshot trimmed to longitude, latitude and magnitude.
+    /// <https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=2024-01-01&endtime=2024-01-31&minmagnitude=2.5>
+    earthquakes => "earthquakes.csv",
     /// The Flare software package's classes, by path.
     flare => "flare.csv",
     /// NASA's global temperature anomaly, monthly.

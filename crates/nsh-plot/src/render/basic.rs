@@ -64,6 +64,15 @@ use tree::draw_tree;
 use vector::{draw_spikes, draw_vectors};
 use waffle::draw_waffle_bars;
 
+/// Measure the same wrapped line boxes that draw_texts paints.
+pub(crate) fn wrapped_height(text: &str, ems: f32, size: f32, font: &paint::FontSpec) -> f32 {
+    let lines: usize = text
+        .split('\n')
+        .map(|s| text::wrap(s, ems, size, font).len())
+        .sum();
+    lines as f32 * size * 1.2
+}
+
 /// Everything a mark needs to paint one frame.
 pub struct DrawContext<'a> {
     pub frame: &'a Frame,

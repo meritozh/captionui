@@ -318,6 +318,7 @@ impl Plot {
         grid: &Grid,
         theme: &PlotTheme,
         canvas: &mut PlotCanvas,
+        audit: Option<&mut [crate::MarkAudit]>,
     ) {
         let x_style = self
             .x_axis_anchor()
@@ -368,7 +369,7 @@ impl Plot {
                 &crate::frame::AxisEdges::default(),
             );
         }
-        self.paint_axis_labels(frame, theme, canvas);
+        self.paint_axis_labels(frame, theme, canvas, audit);
     }
 }
 

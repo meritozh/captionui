@@ -57,29 +57,12 @@ fn e04() -> Plot {
         .projection("albers-usa")
 }
 
-/// Gap: the hexbin is a mark, not a transform with outputs, so there is no
-/// `r: "count"` dot; the hexbin mark fills each hexagon by its count. It
-/// also ignores the plot's projection, so the centroids are pre-projected
-/// (see [`crate::examples::pre_projected`]).
 fn e05() -> Plot {
-    // Projecting the counties is the same work every time: done once per
-    // thread, like loading them.
-    thread_local! {
-        static PROJECTED: std::cell::OnceCell<(Dataset, [[f64; 2]; 2])> =
-            const { std::cell::OnceCell::new() };
-    }
-    let (counties, frame) = PROJECTED.with(|projected| {
-        projected
-            .get_or_init(|| {
-                crate::examples::pre_projected_rows(
-                    data::counties(),
-                    &crate::examples::albers(),
-                    crate::examples::geo_centroid,
-                )
-            })
-            .clone()
-    });
-    crate::examples::pre_projected_plot(frame).mark(hexbin(counties).x("x").y("y"))
+    Plot::plot().projection(crate::examples::albers()).mark(
+        dot(data::counties())
+            .geo_centroid()
+            .hexbin_output("r", GroupReducer::Count),
+    )
 }
 
 /// Gap: `Plot.pointer` on a tip is an interaction; the snapshot shows no

@@ -1,13 +1,43 @@
 //! Plot's `barY` and `barX`, and the width a band or a gap gives a bar.
 
-use nsh_core::prelude::{point, px};
+use nsh_core::canvas::CanvasGradient;
+use nsh_core::prelude::{Bounds, Hsla, Percentage, Points, point, px};
 
 use crate::frame::Frame;
-use crate::paint;
+use crate::paint::{self, PlotCanvas};
 use crate::render::PreparedMark;
 use crate::scale::PositionScale;
 
 use super::{Colors, DrawContext};
+
+fn paint_bar(
+    prepared: &PreparedMark,
+    rect: Bounds<Points>,
+    color: Hsla,
+    opacity: f32,
+    canvas: &mut PlotCanvas,
+) {
+    let radius = prepared.mark.style.corner_radius;
+    let Some(stops) = &prepared.mark.style.bar_gradient else {
+        return paint::paint_rect(rect, radius, paint::alpha(color, opacity), canvas);
+    };
+    if stops.is_empty() || opacity <= 0. || rect.size.width.0 <= 0. || rect.size.height.0 <= 0. {
+        return;
+    }
+    let top = rect.origin;
+    let mut gradient = CanvasGradient::linear(top, point(top.x, top.y + rect.size.height));
+    for &(offset, color) in stops.iter() {
+        gradient = gradient.add_color_stop(Percentage(offset), paint::alpha(color, opacity));
+    }
+    canvas.record(|p| {
+        let p = p.fill_style(gradient);
+        if radius > 0. {
+            p.begin_path().round_rect(rect, px(radius)).fill()
+        } else {
+            p.fill_rect(top.x, top.y, rect.size.width, rect.size.height)
+        }
+    });
+}
 
 pub(super) fn draw_bars_y(prepared: &PreparedMark, ctx: &mut DrawContext<'_>) {
     let colors = Colors::resolve(prepared, ctx);
@@ -50,11 +80,11 @@ pub(super) fn draw_bars_y(prepared: &PreparedMark, ctx: &mut DrawContext<'_>) {
                 ctx.absolute(point(px(x0), px(y0))),
                 ctx.absolute(point(px(x1), px(y1))),
             );
-            let color = colors.fill(index);
-            paint::paint_rect(
+            paint_bar(
+                prepared,
                 rect,
-                prepared.mark.style.corner_radius,
-                paint::alpha(color, ctx.row_fill_opacity(prepared, row)),
+                colors.fill(index),
+                ctx.row_fill_opacity(prepared, row),
                 ctx.canvas,
             );
             if prepared.mark.channels.stroke.is_some() {
@@ -111,11 +141,11 @@ pub(super) fn draw_bars_x(prepared: &PreparedMark, ctx: &mut DrawContext<'_>) {
                 ctx.absolute(point(px(x0), px(y0))),
                 ctx.absolute(point(px(x1), px(y1))),
             );
-            let color = colors.fill(index);
-            paint::paint_rect(
+            paint_bar(
+                prepared,
                 rect,
-                prepared.mark.style.corner_radius,
-                paint::alpha(color, ctx.row_fill_opacity(prepared, row)),
+                colors.fill(index),
+                ctx.row_fill_opacity(prepared, row),
                 ctx.canvas,
             );
             if prepared.mark.channels.stroke.is_some() {

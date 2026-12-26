@@ -16,53 +16,341 @@ use crate::examples::{self, Example};
 const WIDTH: f32 = 640.;
 const COMPARE_GRID: u32 = 48;
 
-/// Verifies every ported documentation example records a non-empty NSH
-/// Canvas drawing and summarizes op counts per chart.
-///
-/// Optional env: `SNAPSHOT_FILTER=marks-dot`.
-pub fn snapshots() {
-    let filter = std::env::var("SNAPSHOT_FILTER").ok();
-    let all = examples::examples();
-    let theme = PlotTheme::default();
-    let selected: Vec<_> = all
-        .iter()
-        .filter(|example| {
-            filter
-                .as_ref()
-                .is_none_or(|filter| filter.split(',').any(|f| example.id().contains(f)))
-        })
-        .collect();
-    if selected.is_empty() {
-        println!("no examples match");
-        return;
-    }
+/// Only these scale demos intentionally show axes with no data marks.
+fn axis_only(id: &str) -> bool {
+    matches!(
+        id.strip_prefix("features-scales-"),
+        Some(
+            "04" | "05"
+                | "06"
+                | "07"
+                | "08"
+                | "09"
+                | "10"
+                | "11"
+                | "12"
+                | "13"
+                | "14"
+                | "15"
+                | "16"
+                | "17"
+                | "21"
+                | "31"
+        )
+    )
+}
 
-    let mut failures = Vec::new();
-    let mut total_ops = 0usize;
-    for example in &selected {
-        let id = example.id();
-        let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let mut plot = (example.build)();
-            let height = plot.natural_height(WIDTH).clamp(60.0, 2400.0);
-            let drawing = plot.render_drawing(Size::new(px(WIDTH), px(height)), &theme, 2.0);
-            drawing.ops.len()
-        }));
-        match res {
-            Ok(ops) if ops > 0 => total_ops += ops,
-            Ok(_) => failures.push(format!("{id}: zero canvas ops")),
-            Err(_) => failures.push(format!("{id}: panicked while recording")),
+fn check_images(mark: &nsh_plot::MarkAudit, background: Option<u32>, failures: &mut Vec<String>) {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let mut first = None;
+    let mut distinct = false;
+    for uri in &mark.images {
+        if !uri.starts_with("data:") {
+            continue;
+        }
+        let Some(bytes) = uri
+            .split_once(',')
+            .filter(|(header, _)| header.ends_with(";base64"))
+            .and_then(|(_, data)| STANDARD.decode(data).ok())
+        else {
+            failures.push("invalid data URI".into());
+            continue;
+        };
+        match image::load_from_memory(&bytes) {
+            Ok(img) => {
+                let rgba = img.into_rgba8();
+                let mut pixels = rgba.pixels().filter(|p| p[3] > 0).peekable();
+                if pixels.peek().is_none() {
+                    failures.push("fully transparent image".into());
+                } else if background
+                    .is_some_and(|bg| pixels.all(|p| u32::from_be_bytes(p.0) >> 8 == bg))
+                {
+                    failures.push("image matches page background".into());
+                }
+            }
+            Err(err) => failures.push(format!("image decode failed: {err}")),
+        }
+        if let Some(ref original) = first {
+            distinct |= original != &bytes
+        } else {
+            first = Some(bytes)
         }
     }
-    println!(
-        "recorded {} NSH canvas drawings ({total_ops} total ops, {} failures)",
-        selected.len(),
-        failures.len()
-    );
-    if !failures.is_empty() {
-        for f in &failures {
-            eprintln!("  FAIL: {f}");
+    // All gallery image marks bind a different portrait for each president.
+    if mark.kind == "image" && mark.rows > 1 && !distinct {
+        failures.push("missing distinct portraits".into())
+    }
+}
+
+fn check_plot(example: &Example, dark: bool) -> Vec<String> {
+    let id = example.id();
+    let theme = PlotTheme::from_theme(&nsh_base::Theme::default(), dark);
+    let plot = (example.build)().retained();
+    let h = plot.natural_height(WIDTH);
+    assert!(h.is_finite() && h > 0.);
+    let marks = plot.mark_audit(Size::new(px(WIDTH), px(h)), &theme, 2.);
+    let mut failures = Vec::new();
+    let mut data = false;
+    // Furniture demos must paint their actual subject, even for zero-row generators.
+    let subject = match id.as_str() {
+        "marks-axis-10" | "marks-axis-11" | "marks-axis-12" | "marks-axis-13" | "marks-axis-15" => {
+            Some("axisX")
         }
-        std::process::exit(1);
+        "marks-axis-16" => Some("axisY"),
+        "marks-frame-01" | "marks-frame-03" | "marks-frame-06" => Some("frame"),
+        "marks-grid-02" | "marks-grid-03" | "marks-grid-04" => Some("gridX"),
+        _ => None,
+    };
+    let background = dark.then(|| nsh_core::Color::from(theme.background).0 >> 8);
+    for m in &marks {
+        let mut reasons = Vec::new();
+        if m.nonfinite > 0 {
+            reasons.push(format!("{} nonfinite", m.nonfinite))
+        }
+        check_images(m, background, &mut reasons);
+        // Empty facet intersections have no rows. Pointer and crosshair marks
+        // are drawn by the overlay and exercised separately by the sweep.
+        if m.populated && !m.hover {
+            let generator = matches!(m.kind, "raster" | "contour" | "hexgrid");
+            // Singleton box plots have coincident quartiles and whiskers.
+            // The three diagonal arrows connect a node to itself.
+            let degenerate = m.rows == 1
+                && matches!(
+                    (id.as_str(), m.cell, m.index, m.kind),
+                    ("features-facets-03", 0 | 10, 0, "ruleY")
+                        | ("features-facets-03", 0 | 10, 1, "barX")
+                        | ("marks-box-05", 9 | 10, 1, "ruleX")
+                        | ("marks-box-05", 9 | 10, 2, "barY")
+                        | ("marks-arrow-02", 0, 1 | 5 | 9, "arrow")
+                );
+            // A horizon band entirely below the zero baseline is clipped away.
+            let below = id == "marks-area-16"
+                && m.kind == "areaY"
+                && m.index > 0
+                && m.visible_paints == 1
+                && m.max_y.is_some_and(|y| y <= 0.);
+            // Guard against accidental empty-dataset / zero-row regressions
+            // (e.g. D10 empty earthquakes or D14 m=0) on populated data marks.
+            let expected_empty = !m.furniture
+                && !generator
+                && m.rows == 0
+                && matches!(
+                    (id.as_str(), m.kind),
+                    // Outlier dots when a facet/box has no outliers beyond whiskers.
+                    ("features-shorthand-11", "dot")
+                        | ("features-facets-03", "dot")
+                        | ("features-facets-04", "dot")
+                        | ("features-facets-05", "dot")
+                        | ("marks-auto-14", "dot")
+                        | ("marks-axis-14", "dot")
+                        | ("marks-box-05", "dot")
+                        // Filtered subset empty in specific facet cells.
+                        | ("features-facets-06", "areaY" | "text")
+                        | ("features-facets-07", "text")
+                );
+            if !m.furniture && !generator && m.rows == 0 && !expected_empty {
+                reasons.push("unexpected zero-row data mark".into())
+            }
+            if (m.rows > 0 || generator) && m.in_canvas_paints == 0 && !degenerate && !below {
+                reasons.push("no visible paint in canvas".into())
+            }
+            if !m.furniture && m.in_canvas_paints > 0 {
+                data = true;
+                // Background halos and cutouts can accompany foreground ink.
+                if dark
+                    && m.contrasting_paints == 0
+                    && !(id == "transforms-dodge-09" && m.kind == "textX")
+                {
+                    reasons.push("only page background color".into())
+                }
+            }
+        }
+        if !reasons.is_empty() {
+            failures.push(format!(
+                "cell {} mark {} {} rows={} visible={} inside={} | {}",
+                m.cell,
+                m.index,
+                m.kind,
+                m.rows,
+                m.visible_paints,
+                m.in_canvas_paints,
+                reasons.join(", ")
+            ))
+        }
+    }
+    if let Some(kind) = subject {
+        if !marks
+            .iter()
+            .any(|m| m.kind == kind && m.in_canvas_paints > 0)
+        {
+            failures.push(format!("missing visible {kind}"));
+        }
+    } else if !data && !axis_only(&id) {
+        failures.push("no visible data mark".into())
+    }
+    if id == "marks-axis-13"
+        && !(marks
+            .iter()
+            .any(|m| m.kind == "frame" && m.contrasting_paints > 0)
+            && marks
+                .iter()
+                .any(|m| m.kind == "axisX" && m.outlined_text > 0 && m.white_paints > 0))
+    {
+        failures.push("missing axis background, ticks or text halo".into());
+    }
+    if dark {
+        let target = match id.as_str() {
+            "marks-tree-01" | "marks-tree-02" | "marks-tree-03" | "marks-link-02" => Some("text"),
+            "marks-arrow-01" => Some("text"),
+            "marks-axis-04" => Some("axisY"),
+            "transforms-dodge-09" => Some("textX"),
+            _ => None,
+        };
+        if let Some(kind) = target {
+            let mut found = false;
+            for m in marks
+                .iter()
+                .filter(|m| m.kind == kind && m.in_canvas_paints > 0)
+            {
+                found = true;
+                if m.background_paints == 0 || m.white_paints > 0 {
+                    failures.push(format!(
+                        "wrong dark background paint on {kind} mark {}",
+                        m.index
+                    ));
+                }
+            }
+            if !found {
+                failures.push(format!("missing themed {kind}"));
+            }
+        }
+    }
+    if id == "marks-area-16"
+        && marks
+            .iter()
+            .filter(|m| m.kind == "areaY" && m.in_canvas_paints == 0)
+            .count()
+            != 45
+    {
+        failures.push("unexpected number of empty horizon bands".into());
+    }
+    if matches!(
+        id.as_str(),
+        "transforms-dodge-08" | "transforms-dodge-09" | "transforms-dodge-10"
+    ) {
+        // Observable Plot's docs render at 688px width; at the gallery's 640px
+        // width, the tallest beeswarm column slightly clips a few top items
+        // above y=0 while preserving the docs' exact spec radii (r=3 / 30px cap).
+        let (expected, max_clipped) = if id.ends_with("08") {
+            (180., 12usize)
+        } else {
+            (790., 25usize)
+        };
+        if h != expected
+            || marks.iter().any(|m| {
+                !m.furniture
+                    && (m.in_canvas_paints == 0
+                        || m.visible_paints.saturating_sub(m.in_canvas_paints) > max_clipped)
+            })
+        {
+            failures.push(format!(
+                "dodge marks exceed expected {expected}px height or 640px top-pile clip bound (<= {max_clipped})"
+            ));
+        }
+    }
+    if id == "features-plots-06" {
+        let origins = marks
+            .iter()
+            .filter(|m| m.kind == "frame")
+            .map(|m| m.first_origin)
+            .collect::<Vec<_>>();
+        if origins != [Some((0., 0.)), Some((40., 20.))] {
+            failures.push(format!(
+                "incorrect outer/inner frame positions: {origins:?}"
+            ));
+        }
+    }
+    // Counts alone cannot detect coincident bars, displaced labels, or
+    // an empty earthquake dataset over a perfectly visible map.
+    match id.as_str() {
+        "features-plots-05" => {
+            let bars: Vec<_> = marks
+                .iter()
+                .filter(|m| m.kind == "barY")
+                .filter_map(|m| m.first_origin)
+                .collect();
+            if !matches!(bars.as_slice(),[(x,y),(u,v)] if (x-u-4.).abs()<0.001 && (y-v-4.).abs()<0.001)
+            {
+                failures.push(format!("expected 4px bar offsets, got {bars:?}"))
+            }
+        }
+        "marks-axis-04" | "marks-axis-06" => {
+            let expected = if id.ends_with("04") { 9. } else { 35. };
+            let tick = marks
+                .iter()
+                .find(|m| m.kind == "axisY")
+                .and_then(|m| m.first_text);
+            if tick.is_none_or(|(x, _)| x != expected) {
+                failures.push(format!("expected axisY label x={expected}, got {tick:?}"))
+            }
+        }
+        "features-projections-01"
+            if !marks
+                .iter()
+                .any(|m| m.kind == "dot" && m.rows > 0 && m.in_canvas_paints > 0) =>
+        {
+            failures.push("missing earthquake dots".into())
+        }
+        _ => {}
+    }
+    failures
+}
+
+pub(super) fn audit_gallery(filter: Option<&str>) -> Result<usize, String> {
+    let all = examples::examples();
+    let mut failures = Vec::new();
+    if filter.is_none() && all.len() != 451 {
+        failures.push(format!("expected 451 examples, got {}", all.len()))
+    }
+    let mut count = 0;
+    for example in all
+        .iter()
+        .filter(|e| filter.is_none_or(|f| f.split(',').any(|part| e.id().contains(part))))
+    {
+        for (dark, name) in [(false, "Light"), (true, "Dark")] {
+            count += 1;
+            let errors = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                check_plot(example, dark)
+            }))
+            .unwrap_or_else(|_| vec!["panic".to_owned()]);
+            for error in errors {
+                failures.push(format!("{:<34} | {name:<5} | {error}", example.id()))
+            }
+        }
+    }
+    if count == 0 {
+        return Err("no examples match".into());
+    }
+    if failures.is_empty() {
+        Ok(count)
+    } else {
+        Err(format!(
+            "{} failures in {count} drawings\n{:<34} | theme | mark / reason\n{}",
+            failures.len(),
+            "example",
+            failures.join("\n")
+        ))
+    }
+}
+
+/// Optional env: SNAPSHOT_FILTER=marks-dot
+pub fn snapshots() {
+    match audit_gallery(std::env::var("SNAPSHOT_FILTER").ok().as_deref()) {
+        Ok(n) => println!("{n} Light/Dark drawings passed per-mark checks"),
+        Err(table) => {
+            eprintln!("{table}");
+            std::process::exit(1)
+        }
     }
 }
 
@@ -277,7 +565,7 @@ pub fn hover_capture() {
         let plot = (ex.build)().retained();
         if plot.has_pointer_marks() {
             interactive_count += 1;
-            let h = plot.natural_height(WIDTH).clamp(60.0, 2400.0);
+            let h = plot.natural_height(WIDTH);
             let _ = plot.cached_drawing(Size::new(px(WIDTH), px(h)), &theme, 2.0);
             let mut matched = 0usize;
             let mut max_ops = 0usize;
@@ -348,7 +636,9 @@ pub fn compare() {
     let reference = PathBuf::from(std::env::var("REFERENCE_DIR").expect("REFERENCE_DIR"));
     let ours_dir = std::env::var("SNAPSHOTS_DIR")
         .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/plot-vis/snapshots"));
+        .unwrap_or_else(|_| {
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/plot-vis/snapshots")
+        });
     let mut scores = Vec::new();
     for entry in std::fs::read_dir(&ours_dir).unwrap().flatten() {
         let name = entry.file_name().to_string_lossy().to_string();

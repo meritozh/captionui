@@ -20,8 +20,9 @@ pub struct RetainedPlot(Rc<RefCell<Retained>>);
 
 struct Retained {
     plot: Plot,
+    appeared: bool,
     cached: Option<CachedDrawing>,
-    heights: Vec<(u32, f32)>,
+    heights: Vec<(u32, SharedString, f32)>,
 }
 
 struct CachedDrawing {
@@ -37,6 +38,7 @@ impl Plot {
     pub fn retained(self) -> RetainedPlot {
         RetainedPlot(Rc::new(RefCell::new(Retained {
             plot: self,
+            appeared: false,
             cached: None,
             heights: Vec::new(),
         })))
@@ -44,30 +46,65 @@ impl Plot {
 }
 
 impl RetainedPlot {
+    /// Replay a fresh static drawing, preserving the operation range of each facet mark.
+    #[doc(hidden)]
+    pub fn mark_audit(
+        &self,
+        size: Size<Pixels>,
+        theme: &PlotTheme,
+        scale: f32,
+    ) -> Vec<crate::MarkAudit> {
+        use nsh_core::prelude::{Bounds, point, px};
+        let mut inner = self.0.borrow_mut();
+        inner.cached = None;
+        inner.plot.resolve(size, theme);
+        let mut records = Vec::new();
+        let mut canvas = crate::paint::PlotCanvas::new(scale);
+        inner.plot.paint_with_audit(
+            Bounds::new(point(px(0.), px(0.)), size),
+            theme,
+            &mut canvas,
+            Some(&mut records),
+        );
+        crate::debug_dump::audit::replay(&canvas.finish().ops, size, theme, &mut records);
+        records
+    }
+
+    // Claim at first layout so even an interrupted reveal cannot restart.
+    pub(crate) fn begin_appear(&self) -> bool {
+        !std::mem::replace(&mut self.0.borrow_mut().appeared, true)
+    }
+
+    pub(crate) fn appeared(&self) -> bool {
+        self.0.borrow().appeared
+    }
+
     /// [`Plot::natural_height`], remembered per width.
     pub fn natural_height(&self, width: f32) -> f32 {
         let mut inner = self.0.borrow_mut();
-        if let Some(&(_, height)) = inner.heights.iter().find(|(w, _)| *w == width.to_bits()) {
+        let theme = PlotTheme::current();
+        if let Some(&(_, _, height)) = inner
+            .heights
+            .iter()
+            .find(|(w, font, _)| *w == width.to_bits() && *font == theme.font_family)
+        {
             return height;
         }
         let height = if inner.cached.is_none() {
-            let (height, prepared) = inner.plot.natural_height_prepared(width);
+            let (height, prepared) = inner.plot.measure_height(width, &theme);
             inner.plot.prime(prepared);
             height
         } else {
             inner.plot.natural_height(width)
         };
-        inner.heights.push((width.to_bits(), height));
+        inner
+            .heights
+            .push((width.to_bits(), theme.font_family, height));
         height
     }
 
     /// Return the memoized static [`Drawing`] for `(size, theme, scale)`.
-    pub fn cached_drawing(
-        &self,
-        size: Size<Pixels>,
-        theme: &PlotTheme,
-        scale: f32,
-    ) -> Rc<Drawing> {
+    pub fn cached_drawing(&self, size: Size<Pixels>, theme: &PlotTheme, scale: f32) -> Rc<Drawing> {
         let key_size = [size.width.0.to_bits(), size.height.0.to_bits()];
         let key_scale = scale.to_bits();
         let mut inner = self.0.borrow_mut();
@@ -143,7 +180,7 @@ impl RetainedPlot {
     }
 
     /// Invoke the plot's `on_hover` callback for the first matched pointer row.
-    pub(crate) fn emit_hover_matches(&self, matches: &[PointerMatch]) {
+    pub fn emit_hover_matches(&self, matches: &[PointerMatch]) {
         let inner = self.0.borrow();
         let Some(cb) = &inner.plot.on_hover else {
             return;

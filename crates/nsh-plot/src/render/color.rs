@@ -36,6 +36,7 @@ pub struct PlotColors {
     /// names, with a domain spanning every facet's rows.
     pub continuous: Option<(SharedString, ColorScale)>,
     mark_color: Hsla,
+    background: Hsla,
     /// The color scale's `transform`, which a color channel's values go
     /// through before the scale, as Plot's `applyScaleTransform`.
     transform: Option<crate::options::ScaleTransform>,
@@ -475,6 +476,7 @@ impl PlotColors {
             ordinal,
             continuous,
             mark_color: theme.mark_color,
+            background: theme.background,
             transform,
         }
     }
@@ -484,6 +486,7 @@ impl PlotColors {
     /// plot's color scale.
     pub fn channel(&self, channel: &ColorChannel, row: &Table) -> Hsla {
         match channel {
+            ColorChannel::Background => self.background,
             ColorChannel::Field(_) | ColorChannel::Value(_) => {
                 let Some(value) = channel.scaled_value(row) else {
                     return Hsla::transparent_black();
@@ -589,4 +592,18 @@ impl PlotColors {
 /// Whether any row of the mark belongs to a `z` series.
 pub fn has_series(prepared: &PreparedMark) -> bool {
     prepared.rows.iter().any(|row| row.z.is_some())
+}
+
+#[test]
+fn page_background_channels_follow_the_active_theme() {
+    let channels = ["var(--vp-c-bg)", "var(--vp-c-bg-alt)"].map(ColorChannel::from);
+    for dark in [false, true] {
+        let theme = PlotTheme::from_theme(&nsh_base::Theme::default(), dark);
+        let colors = PlotColors::new(&theme, &[], None, &ScaleOptions::default());
+        for channel in &channels {
+            assert!(!channel.uses_scale());
+            assert!(channel.scaled_value(&Table::default()).is_none());
+            assert_eq!(colors.channel(channel, &Table::default()), theme.background);
+        }
+    }
 }

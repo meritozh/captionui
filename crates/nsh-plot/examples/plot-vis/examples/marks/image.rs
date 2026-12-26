@@ -19,18 +19,34 @@ pub fn examples() -> Vec<Example> {
     ]
 }
 
-/// The stand-in portrait's size, in pixels: a 3:4 portrait, as most of the
-/// docs' Wikipedia thumbnails are.
-const PORTRAIT: [u32; 2] = [30, 40];
-
-/// `src: "Portrait URL"`: the portraits are remote URLs with no local copy
-/// in `examples/plot-vis/data`, and the image mark paints one in-memory image rather than
-/// an `src` per row, so every president gets the same grey stand-in, sized,
-/// fit and clipped as Plot would the portrait.
-fn portrait(mark: ImageMark) -> ImageMark {
-    let [w, h] = PORTRAIT;
-    let pixels = (0..w * h).flat_map(|_| [0xa0, 0xa0, 0xa0, 0xff]).collect();
-    mark.image(nsh_plot::image_from_rgba(w, h, pixels))
+/// Wikipedia portraits need network access. Bind a stable two-tone avatar to
+/// each row instead so the native gallery and offline tests see the same PNGs.
+/// The URI channel assumes square pixels in a square box, so apply the 3:4
+/// portrait's top-aligned slice (or transparent meet gutters) before encoding.
+fn portraits(slice: bool) -> ImageMark {
+    let rows = data::us_president_favorability();
+    let avatars = rows.rows().iter().enumerate().map(|(i, row)| {
+        let hue = |step: usize| (60 + (i * step) % 160) as u8;
+        let background = [hue(73), hue(113), hue(37), 255];
+        let side = if slice { 30 } else { 40 };
+        let mut pixels = Vec::with_capacity(side * side * 4);
+        for y in 0..side as i32 {
+            for x in 0..side as i32 {
+                let dx = x - side as i32 / 2;
+                let pixel = if !(-15..15).contains(&dx) {
+                    [0; 4]
+                } else if dx * dx + (y - 12).pow(2) <= 49 || dx * dx + (y - 35).pow(2) <= 196 {
+                    [255, 255, 255, 255]
+                } else {
+                    background
+                };
+                pixels.extend(pixel);
+            }
+        }
+        let avatar = nsh_plot::image_from_rgba(side as u32, side as u32, pixels);
+        row.clone().with("avatar", Value::text(avatar.uri.clone()))
+    });
+    image(Dataset::new(avatars)).src("avatar")
 }
 
 /// A column of the favorability table as a number.
@@ -44,8 +60,8 @@ fn e01() -> Plot {
         .x(|x| x.label("First inauguration date"))
         .y(|y| y.grid(true).label("Net favorability (%)").tick_format("+f"))
         .mark(rule_y([0.]))
-        .mark(portrait(
-            image(data::us_president_favorability())
+        .mark(
+            portraits(false)
                 .x("First Inauguration Date")
                 .y(Channel::number(|d| {
                     pct(d, "Very Favorable %") + pct(d, "Somewhat Favorable %")
@@ -54,7 +70,7 @@ fn e01() -> Plot {
                 }))
                 .width(40.)
                 .tip_title("Name"),
-        ))
+        )
 }
 
 fn e02() -> Plot {
@@ -63,8 +79,8 @@ fn e02() -> Plot {
         .x(|x| x.inset(20.).label("First inauguration date"))
         .y(|y| y.grid(true).label("Any opinion (%)").tick_format("+f"))
         .mark(rule_y([0.]))
-        .mark(portrait(
-            image(data::us_president_favorability())
+        .mark(
+            portraits(true)
                 .x("First Inauguration Date")
                 .y(Channel::number(|d| {
                     pct(d, "Very Favorable %")
@@ -75,12 +91,12 @@ fn e02() -> Plot {
                 .r(20.)
                 .preserve_aspect_ratio("xMidYMin slice")
                 .tip_title("Name"),
-        ))
+        )
 }
 
 fn e03() -> Plot {
-    Plot::plot().inset(20.).height(280.).mark(portrait(
-        image(data::us_president_favorability())
+    Plot::plot().inset(20.).height(280.).mark(
+        portraits(true)
             .x("First Inauguration Date")
             .r(20.)
             .preserve_aspect_ratio("xMidYMin slice")
@@ -90,7 +106,7 @@ fn e03() -> Plot {
                 padding: 1.,
             })
             .tip_title("Name"),
-    ))
+    )
 }
 
 fn e04() -> Plot {
@@ -101,8 +117,8 @@ fn e04() -> Plot {
         .y(|y| y.label("Unfavorable opinion (%)"))
         .mark(rule_y([0.]))
         .mark(rule_x([0.]))
-        .mark(portrait(
-            image(data::us_president_favorability())
+        .mark(
+            portraits(false)
                 .x(Channel::number(|d| {
                     pct(d, "Very Favorable %") + pct(d, "Somewhat Favorable %")
                 }))
@@ -110,7 +126,7 @@ fn e04() -> Plot {
                     pct(d, "Very Unfavorable %") + pct(d, "Somewhat Unfavorable %")
                 }))
                 .tip_title("Name"),
-        ))
+        )
 }
 
 fn e05() -> Plot {

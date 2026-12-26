@@ -38,8 +38,9 @@ pub(super) fn draw_crosshair(prepared: &PreparedMark, ctx: &mut DrawContext<'_>)
     let plot = ctx.frame.plot;
     let font_size = ctx.theme.label_size.0;
     let family = ctx.theme.font_family.as_ref();
-    let halo_color = style.text_stroke.unwrap_or(ctx.theme.background);
-    let halo_width = if style.text_stroke.is_some() {
+    let halo = style.halo(ctx.theme.background);
+    let halo_color = halo.unwrap_or(ctx.theme.background);
+    let halo_width = if halo.is_some() {
         style.text_stroke_width
     } else {
         5.0

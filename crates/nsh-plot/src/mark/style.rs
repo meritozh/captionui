@@ -74,6 +74,8 @@ pub struct MarkStyle {
     pub negative_fill: Option<Hsla>,
     /// Plot's `textStroke`: a halo behind a text mark's glyphs.
     pub text_stroke: Option<Hsla>,
+    /// Resolve the halo against the page at paint time.
+    pub text_stroke_background: bool,
     /// Plot's `textStrokeWidth`.
     pub text_stroke_width: f32,
     /// Crosshair's independent `ruleStroke` color override.
@@ -127,8 +129,22 @@ pub struct MarkStyle {
     /// How far a rect is shrunk on each side, Plot's `inset`; `None` takes
     /// the mark's default (half a pixel along a binned axis, else zero).
     pub inset: Option<f32>,
+    /// Frame insets in top, right, bottom, left order.
+    pub frame_insets: Option<[f32; 4]>,
+    /// Top-to-bottom bar color stops relative to the bar height.
+    pub bar_gradient: Option<std::rc::Rc<[(f32, Hsla)]>>,
     /// Plot's `mixBlendMode`, for the marks that honour it (rects and bars).
     pub mix_blend_mode: Option<BlendMode>,
+}
+
+impl MarkStyle {
+    pub(crate) fn halo(&self, background: Hsla) -> Option<Hsla> {
+        if self.text_stroke_background {
+            Some(background)
+        } else {
+            self.text_stroke
+        }
+    }
 }
 
 impl Default for MarkStyle {
@@ -171,6 +187,8 @@ impl Default for MarkStyle {
             gap: 1.,
             multiple: None,
             inset: None,
+            frame_insets: None,
+            bar_gradient: None,
             mix_blend_mode: None,
             clip: false,
             clip_sphere: false,
@@ -178,6 +196,7 @@ impl Default for MarkStyle {
             positive_fill: None,
             negative_fill: None,
             text_stroke: None,
+            text_stroke_background: false,
             text_stroke_width: 3.,
             rule_stroke: None,
             text_fill: None,
@@ -284,11 +303,35 @@ impl BlendMode {
             Self::Difference => (b - s).abs(),
             Self::Exclusion => b + s - 2. * b * s,
             Self::PlusLighter => (b + s).min(1.),
-            Self::Overlay => if b < 0.5 { 2. * b * s } else { 1. - 2. * (1. - b) * (1. - s) },
-            Self::HardLight => if s < 0.5 { 2. * b * s } else { 1. - 2. * (1. - b) * (1. - s) },
+            Self::Overlay => {
+                if b < 0.5 {
+                    2. * b * s
+                } else {
+                    1. - 2. * (1. - b) * (1. - s)
+                }
+            }
+            Self::HardLight => {
+                if s < 0.5 {
+                    2. * b * s
+                } else {
+                    1. - 2. * (1. - b) * (1. - s)
+                }
+            }
             Self::SoftLight => (1. - 2. * s) * b * b + 2. * s * b,
-            Self::ColorDodge => if s >= 1. { 1. } else { (b / (1. - s)).min(1.) },
-            Self::ColorBurn => if s <= 0. { 0. } else { 1. - ((1. - b) / s).min(1.) },
+            Self::ColorDodge => {
+                if s >= 1. {
+                    1.
+                } else {
+                    (b / (1. - s)).min(1.)
+                }
+            }
+            Self::ColorBurn => {
+                if s <= 0. {
+                    0.
+                } else {
+                    1. - ((1. - b) / s).min(1.)
+                }
+            }
         }
     }
 }

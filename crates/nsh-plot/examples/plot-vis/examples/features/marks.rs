@@ -83,16 +83,16 @@ fn e05() -> Plot {
         })
 }
 
-/// The docs fill the bars with an SVG `linearGradient` defined by a
-/// function mark; there are no SVG defs or gradient paints here, so the bars
-/// take the gradient's middle color.
+/// The SVG gradient is rotated 90 degrees and sized to each bar.
 fn e06() -> Plot {
+    let stops = [(0.15, "purple"), (0.75, "red"), (1., "gold")]
+        .map(|(offset, name)| (offset, css::parse(name).expect("CSS gradient color")));
     Plot::plot()
         .mark(
             bar_y(data::alphabet())
                 .x("letter")
                 .y("frequency")
-                .fill("red"),
+                .vertical_gradient(stops),
         )
         .mark(rule_y([0.]))
 }
@@ -251,4 +251,34 @@ fn e24() -> Plot {
         .plot()
         .y(|y| y.no_label().tick_format(""))
         .color(|c| c.legend(true))
+}
+
+#[test]
+fn each_alphabet_bar_has_the_svg_gradient() {
+    use nsh_core::canvas::{CanvasOp, GradientShape, Paint};
+    use nsh_core::prelude::{Percentage, px, size};
+
+    let drawing = e06().render_drawing(size(px(640.), px(400.)), &Default::default(), 2.);
+    let gradients = drawing.ops.iter().filter_map(|op| match op {
+        CanvasOp::FillStyle(Paint::Gradient(gradient)) => Some(gradient),
+        _ => None,
+    });
+    let mut count = 0;
+    for gradient in gradients {
+        let GradientShape::Linear { start, end } = gradient.shape else {
+            panic!("expected a linear gradient");
+        };
+        assert_eq!(start.x, end.x);
+        assert!(start.y < end.y);
+        assert_eq!(
+            gradient.stops,
+            [
+                (Percentage(0.15), nsh_core::Color(0x800080ff)),
+                (Percentage(0.75), nsh_core::Color(0xff0000ff)),
+                (Percentage(1.), nsh_core::Color(0xffd700ff)),
+            ]
+        );
+        count += 1;
+    }
+    assert_eq!(count, 26);
 }

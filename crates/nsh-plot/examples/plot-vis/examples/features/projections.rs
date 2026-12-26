@@ -44,20 +44,17 @@ fn geo_circle(center: [f64; 2], radius: f64) -> Geometry {
     Geometry::Polygon(vec![ring])
 }
 
-/// The docs' earthquakes are a live USGS feed with no local copy, so the
-/// dots have no data.
 fn e01() -> Plot {
-    let earthquakes = Dataset::new([]);
     Plot::plot()
         .projection(projection("orthographic").rotate([-LONGITUDE, -30., 0.]))
         .r(|r| r.transform(|d| 10f64.powf(d))) // convert Richter to amplitude
         .mark(geo(data::land()).fill("currentColor").fill_opacity(0.2))
         .mark(geo(geo::sphere()))
         .mark(
-            dot(earthquakes)
-                .x("longitude")
-                .y("latitude")
-                .r("magnitude")
+            dot(data::earthquakes())
+                .x("lon")
+                .y("lat")
+                .r("mag")
                 .stroke("red")
                 .fill("red")
                 .fill_opacity(0.2),
