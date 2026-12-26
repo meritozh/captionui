@@ -61,6 +61,7 @@ impl Plot {
             hover_progress: 0.,
             frame_cache: None,
             appear_progress: 1.,
+            appear: true,
             primed: Default::default(),
         }
     }
@@ -182,6 +183,7 @@ impl Plot {
             hover_progress: 0.,
             frame_cache: None,
             appear_progress: 1.,
+            appear: self.appear,
             primed: Default::default(),
         }
     }
@@ -484,6 +486,15 @@ impl Plot {
     /// replaces both the default rows and [`Plot::tooltip`]'s body.
     pub fn tooltip_content(mut self, make: impl Fn() -> AnyElement + 'static) -> Self {
         self.tooltip_content = Some(Rc::new(make));
+        self
+    }
+
+    /// Whether the marks draw in from the leading edge when the plot is first
+    /// shown (true by default). An app that makes its plot anew for new data
+    /// (a grid redrawn as a fill commits) turns it off, so each new plot shows
+    /// at once rather than wiping in again.
+    pub fn appear(mut self, appear: bool) -> Self {
+        self.appear = appear;
         self
     }
 

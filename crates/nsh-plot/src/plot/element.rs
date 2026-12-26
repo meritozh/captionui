@@ -1036,7 +1036,7 @@ pub(crate) fn build_plot_element(retained: RetainedPlot) -> AnyElement {
     let layout_size = signal(Size::new(px(0.0), px(0.0)));
 
     // One-shot appear animation driven natively by the platform animator.
-    let reveal = !retained.appeared() && !reduce_motion();
+    let reveal = retained.appears() && !retained.appeared() && !reduce_motion();
     let appear_val = animated_value(if reveal { 0.0 } else { 1.0 });
     let appearing = signal(reveal);
     let plot = retained.clone();

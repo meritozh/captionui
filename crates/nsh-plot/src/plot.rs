@@ -200,6 +200,8 @@ pub struct Plot {
     frame_cache: Option<Frame>,
     /// How far the marks have drawn in this frame, from `0` to `1`.
     appear_progress: f32,
+    /// Whether the marks draw in when the plot is first shown.
+    pub(crate) appear: bool,
     /// The pipeline's result a retained plot's `natural_height` resolved
     /// before its first frame, which that frame's `prepaint` takes instead
     /// of running the pipeline again (see `RetainedPlot::natural_height`).

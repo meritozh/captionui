@@ -79,6 +79,11 @@ impl RetainedPlot {
         self.0.borrow().appeared
     }
 
+    /// Whether the plot draws in when first shown ([`Plot::appear`]).
+    pub(crate) fn appears(&self) -> bool {
+        self.0.borrow().plot.appear
+    }
+
     /// [`Plot::natural_height`], remembered per width.
     pub fn natural_height(&self, width: f32) -> f32 {
         let mut inner = self.0.borrow_mut();
