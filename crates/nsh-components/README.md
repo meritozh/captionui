@@ -1,7 +1,7 @@
 # nsh-components
 
 General-purpose native UI components built on [`nsh-base`](https://crates.io/crates/nsh-base)
-(`0.10.1`) headless primitives, `nsh-core`, and `nsh-icon` / `nsh-icon-lucide`,
+(`0.11`) headless primitives, `nsh-core`, and `nsh-icon` / `nsh-icon-lucide`,
 governed by the **NSH Monograph** design system (`docs/design-system/DESIGN.md`).
 
 ## Design Principles
