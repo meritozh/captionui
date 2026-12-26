@@ -137,7 +137,9 @@ impl RetainedPlot {
     }
 
     pub(crate) fn accessibility_title(&self) -> Option<SharedString> {
-        self.0.borrow().plot.title.text.clone()
+        let inner = self.0.borrow();
+        let plot = &inner.plot;
+        plot.accessibility_label.clone().or_else(|| plot.title.text.clone())
     }
 
     /// Invoke the plot's `on_hover` callback for the first matched pointer row.
@@ -158,6 +160,52 @@ impl RetainedPlot {
                 .map(|r| &r.row)
         });
         cb(row);
+    }
+
+    /// Invoke the plot's `on_hover` callback for the opt-in hover's datum,
+    /// `None` once the hover goes. The plot is not borrowed while it runs, so
+    /// the callback may read it.
+    pub(crate) fn emit_hover_hit(&self, hit: Option<&HoverHit>) {
+        let (callback, row) = {
+            let inner = self.0.borrow();
+            let Some(callback) = inner.plot.on_hover.clone() else {
+                return;
+            };
+            (callback, hit.and_then(|hit| inner.plot.row_for_hit(hit).cloned()))
+        };
+        callback(row.as_ref());
+    }
+
+    /// Invoke the plot's `on_press` callback for `row` of the plot's marks
+    /// (`(cell, mark_index, row_index)`), unborrowed while it runs.
+    pub(crate) fn emit_press(&self, cell: usize, mark_index: usize, row_index: usize) {
+        let (callback, row) = {
+            let inner = self.0.borrow();
+            let Some(callback) = inner.plot.on_press.clone() else {
+                return;
+            };
+            let row = inner
+                .plot
+                .facets_cache
+                .as_ref()
+                .and_then(|facets| facets.get(cell)?.get(mark_index)?.rows.get(row_index))
+                .map(|row| row.row.clone());
+            (callback, row)
+        };
+        if let Some(row) = row {
+            callback(&row);
+        }
+    }
+
+    /// Whether the plot reports presses ([`Plot::on_press`]).
+    pub(crate) fn takes_presses(&self) -> bool {
+        self.0.borrow().plot.on_press.is_some()
+    }
+
+    /// Make the element the opt-in tooltip holds ([`Plot::tooltip_content`]).
+    pub(crate) fn tooltip_content(&self) -> Option<AnyElement> {
+        let make = self.0.borrow().plot.tooltip_content.clone()?;
+        Some(make())
     }
 
     pub(crate) fn custom_tooltip(&self, hit: &HoverHit) -> Option<AnyElement> {

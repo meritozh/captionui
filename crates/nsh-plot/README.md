@@ -66,10 +66,15 @@ tracking stays sub-millisecond even on pages with dozens of charts:
    - Lightweight overlay `Canvas` with native `AnimatedValue` fade drawing the
      crosshair (vertical/horizontal/both with band tint), interval-mark
      highlight frame, and per-series haloed dots.
-   - Native NSH tooltip view (built-in themed card or custom `Plot::tooltip`
-     formatter), automatically flipped to stay inside the chart bounds.
+   - Native NSH tooltip view (built-in themed card, custom `Plot::tooltip`
+     formatter, or one app element from `Plot::tooltip_content` that the app
+     fills from `Plot::on_hover`), automatically flipped to stay inside the
+     chart bounds.
    - Keyboard accessibility: focusable charts support `←` / `→` to step across
-     data points and `Escape` to clear hover.
+     data points and `Escape` to clear hover; text marks label the data and
+     are not stepped to.
+   - Presses: `Plot::on_press` hears the datum a mouse button is released
+     over, or the keys' hovered one on Return or Space.
 
 ## Features
 

@@ -114,11 +114,16 @@ pub(super) fn hoverable(mark: &PreparedMark) -> bool {
     true
 }
 
-/// Whether a mark is a 1D reference rule (`ruleX`/`ruleY`) that acts as a
-/// baseline or threshold rather than primary plotted data when other data
-/// marks are present.
-pub(super) fn is_reference_rule(mark: &PreparedMark) -> bool {
-    matches!(mark.mark.kind, MarkKind::RuleX | MarkKind::RuleY)
+/// Whether a mark annotates the data rather than plotting it when other data
+/// marks are present: a 1D reference rule (`ruleX`/`ruleY`), a baseline or
+/// threshold, or a text (`text`/`textX`/`textY`), the label of a bar or a
+/// cell. The hover goes to the data, so the keys do not step through the
+/// labels as well.
+pub(super) fn is_annotation(mark: &PreparedMark) -> bool {
+    matches!(
+        mark.mark.kind,
+        MarkKind::RuleX | MarkKind::RuleY | MarkKind::Text | MarkKind::TextX | MarkKind::TextY
+    )
 }
 
 #[cfg(test)]

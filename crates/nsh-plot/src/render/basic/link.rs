@@ -6,7 +6,8 @@ use crate::paint;
 use crate::render::PreparedMark;
 use crate::value::Value;
 
-use super::{Colors, DrawContext, paint_markers};
+use super::marker::paint_markers_along;
+use super::{Colors, DrawContext};
 
 pub(super) fn draw_links(prepared: &PreparedMark, ctx: &mut DrawContext<'_>) {
     let colors = Colors::resolve(prepared, ctx);
@@ -61,8 +62,9 @@ pub(super) fn draw_links(prepared: &PreparedMark, ctx: &mut DrawContext<'_>) {
                     paint::paint_path(super::curve_path_with_tension(&points, curve, width, 1., prepared.mark.style.tension), color, ctx.canvas)
                 }
             }
-            paint_markers(
+            paint_markers_along(
                 &points,
+                style.curve,
                 &style.markers,
                 color,
                 width,

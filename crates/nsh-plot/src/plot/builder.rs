@@ -21,6 +21,7 @@ impl Plot {
             marks: Vec::new(),
             frame_options: FrameOptions::default(),
             title: PlotTitle::default(),
+            accessibility_label: None,
             legend: LegendPosition::default(),
             legend_title: None,
             legend_swatch_size: None,
@@ -46,7 +47,9 @@ impl Plot {
             },
             height: None,
             tooltip_formatter: None,
+            tooltip_content: None,
             on_hover: None,
+            on_press: None,
             color_range: None,
             color_field: None,
             fx: None,
@@ -143,6 +146,7 @@ impl Plot {
             marks: self.marks.clone(),
             frame_options: self.frame_options.clone(),
             title: self.title.clone(),
+            accessibility_label: self.accessibility_label.clone(),
             legend: self.legend,
             legend_title: self.legend_title.clone(),
             legend_swatch_size: self.legend_swatch_size,
@@ -164,7 +168,9 @@ impl Plot {
             id: self.id.clone(),
             height: self.height,
             tooltip_formatter: self.tooltip_formatter.clone(),
+            tooltip_content: self.tooltip_content.clone(),
             on_hover: self.on_hover.clone(),
+            on_press: self.on_press.clone(),
             color_range: self.color_range.clone(),
             color_field: self.color_field.clone(),
             fx: self.fx.clone(),
@@ -467,6 +473,33 @@ impl Plot {
         formatter: impl Fn(&Table) -> AnyElement + 'static,
     ) -> Self {
         self.tooltip_formatter = Some(Rc::new(formatter));
+        self
+    }
+
+    /// Hold one element in the opt-in tooltip (`interactive`) for every
+    /// datum, made once when the plot is shown, instead of a body made anew
+    /// for each hovered datum: the app fills it for the datum
+    /// [`Plot::on_hover`] reports, so content it learns later (a count read
+    /// once the pointer rests) shows without remaking the tooltip. It
+    /// replaces both the default rows and [`Plot::tooltip`]'s body.
+    pub fn tooltip_content(mut self, make: impl Fn() -> AnyElement + 'static) -> Self {
+        self.tooltip_content = Some(Rc::new(make));
+        self
+    }
+
+    /// What screen readers say of the plot (one element to them; its marks
+    /// are not): what it shows. Without it they read its title.
+    pub fn accessibility_label(mut self, label: impl crate::table::IntoSharedString) -> Self {
+        self.accessibility_label = Some(label.into_shared());
+        self
+    }
+
+    /// Call `callback` with the datum the user presses: the one under the
+    /// pointer when a mouse button is released over it (not at the end of a
+    /// drag), or, on the opt-in tooltip's keyboard focus (`interactive`),
+    /// the one the arrow keys hover when Return or Space is pressed.
+    pub fn on_press(mut self, callback: impl Fn(&Table) + 'static) -> Self {
+        self.on_press = Some(Rc::new(callback));
         self
     }
 

@@ -15,6 +15,30 @@ pub fn paint_markers(
     background: Hsla,
     canvas: &mut PlotCanvas,
 ) {
+    paint_markers_along(
+        points,
+        crate::mark::Curve::Linear,
+        markers,
+        color,
+        stroke_width,
+        background,
+        canvas,
+    );
+}
+
+/// [`paint_markers`] on a path that `curve` draws through `points`: an arrow
+/// or a tick turns with the path where it leaves or meets the vertex, as
+/// SVG's `orient="auto"` does, so a `bump-x` link's arrow lies along the x
+/// axis rather than along the chord between its ends.
+pub fn paint_markers_along(
+    points: &[Point<Pixels>],
+    curve: crate::mark::Curve,
+    markers: &[Option<crate::mark::Marker>; 3],
+    color: Hsla,
+    stroke_width: f32,
+    background: Hsla,
+    canvas: &mut PlotCanvas,
+) {
     use crate::mark::Marker;
     if points.is_empty() || markers.iter().all(Option::is_none) {
         return;
@@ -28,7 +52,7 @@ pub fn paint_markers(
         } else {
             return 0.;
         };
-        (b.y.0 - a.y.0).atan2(b.x.0 - a.x.0)
+        heading(a, b, curve)
     };
     let last = points.len() - 1;
     for (i, at) in points.iter().enumerate() {
@@ -102,5 +126,39 @@ pub fn paint_markers(
                 );
             }
         }
+    }
+}
+
+/// The angle, from the x axis, at which `curve` runs from vertex `a` to the
+/// next one, `b`, where it leaves and meets them: d3's bump curves along one
+/// axis, the others along the chord between them.
+fn heading(a: Point<Pixels>, b: Point<Pixels>, curve: crate::mark::Curve) -> f32 {
+    use crate::mark::Curve;
+    use std::f32::consts::{FRAC_PI_2, PI};
+    let (dx, dy) = (b.x.0 - a.x.0, b.y.0 - a.y.0);
+    match curve {
+        Curve::BumpX if dx < 0. => PI,
+        Curve::BumpX => 0.,
+        Curve::BumpY if dy < 0. => -FRAC_PI_2,
+        Curve::BumpY => FRAC_PI_2,
+        _ => dy.atan2(dx),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mark::Curve;
+    use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
+
+    #[test]
+    fn a_bump_curve_meets_its_points_along_its_axis() {
+        let (a, b) = (point(px(100.), px(0.)), point(px(0.), px(100.)));
+        assert_eq!(heading(a, b, Curve::BumpX), PI);
+        assert_eq!(heading(b, a, Curve::BumpX), 0.);
+        assert_eq!(heading(a, b, Curve::BumpY), FRAC_PI_2);
+        assert_eq!(heading(b, a, Curve::BumpY), -FRAC_PI_2);
+        // Other curves along the chord.
+        assert!((heading(b, a, Curve::Linear) + FRAC_PI_4).abs() < 1e-6);
     }
 }

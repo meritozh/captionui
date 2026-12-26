@@ -26,7 +26,7 @@ use crate::frame::Frame;
 use crate::mark::{MarkKind, MarkStyle, PointerMode};
 use crate::paint::{self, PlotCanvas};
 use crate::plot::Plot;
-use crate::plot::hover::{hover_targets, hoverable, interval_rect, is_reference_rule};
+use crate::plot::hover::{hover_targets, hoverable, interval_rect, is_annotation};
 use crate::plot::layout::cell_frame;
 use crate::render::{self, PreparedMark, PreparedRow, basic::DrawContext};
 use crate::retained::RetainedPlot;
@@ -533,12 +533,12 @@ impl Plot {
             None
         };
 
-        let has_non_rule_data = facets.iter().enumerate().any(|(cell, marks)| {
+        let has_plotted_data = facets.iter().enumerate().any(|(cell, marks)| {
             active_cell.is_none_or(|c| c == cell)
                 && !(grid.is_faceted() && grid.is_empty(cell))
                 && marks
                     .iter()
-                    .any(|m| hoverable(m) && !is_reference_rule(m) && !m.rows.is_empty())
+                    .any(|m| hoverable(m) && !is_annotation(m) && !m.rows.is_empty())
         });
 
         let targets = hover_targets(facets);
@@ -558,7 +558,7 @@ impl Plot {
             if !hoverable(mark) {
                 continue;
             }
-            if has_non_rule_data && is_reference_rule(mark) {
+            if has_plotted_data && is_annotation(mark) {
                 continue;
             }
             let Some(row) = mark.rows.get(row_index) else {
@@ -601,11 +601,11 @@ impl Plot {
         let cell_frames: Vec<Frame> = (0..facets.len())
             .map(|cell| cell_frame(frame, grid, cell))
             .collect();
-        let has_non_rule_data = facets.iter().enumerate().any(|(cell, marks)| {
+        let has_plotted_data = facets.iter().enumerate().any(|(cell, marks)| {
             !(grid.is_faceted() && grid.is_empty(cell))
                 && marks
                     .iter()
-                    .any(|m| hoverable(m) && !is_reference_rule(m) && !m.rows.is_empty())
+                    .any(|m| hoverable(m) && !is_annotation(m) && !m.rows.is_empty())
         });
         let targets = hover_targets(facets);
         let valid: Vec<(usize, Point<Pixels>)> = targets
@@ -616,7 +616,7 @@ impl Plot {
                     return None;
                 }
                 let mark = &facets[cell][mark_index];
-                if !hoverable(mark) || (has_non_rule_data && is_reference_rule(mark)) {
+                if !hoverable(mark) || (has_plotted_data && is_annotation(mark)) {
                     return None;
                 }
                 let row = mark.rows.get(row_index)?;
@@ -768,6 +768,7 @@ impl Plot {
         }
 
         if self.tooltip_formatter.is_none()
+            && self.tooltip_content.is_none()
             && title.is_empty()
             && value_label.is_empty()
             && extra_rows.is_empty()
@@ -866,6 +867,9 @@ fn paint_legacy_hover_overlay(
         }
     }
 
+    // An interval (a bar, a cell) is framed in `currentColor`: it fills
+    // itself with the datum's color, on which a frame of that color would
+    // not show.
     if interaction.highlight
         && let Some(box_bounds) = hit.interval_box
     {
@@ -877,14 +881,15 @@ fn paint_legacy_hover_overlay(
                 box_bounds.size.width,
                 box_bounds.size.height,
             )
-            .stroke_color(paint::alpha(hit.color, 0.9))
+            .stroke_color(paint::alpha(theme.mark_color, 0.9))
             .line_width(px(1.5))
             .stroke_rect(box_bounds);
     }
 
     p = p.restore();
 
-    if interaction.highlight {
+    // A point's dots; an interval is framed instead.
+    if interaction.highlight && hit.interval_box.is_none() {
         let halo = paint::alpha(hit.color, 0.22);
         for &dot in &hit.dots {
             p = p
@@ -948,6 +953,29 @@ fn place_tooltip(
         (cursor.y.0 - gap - h).clamp(pad, max_y)
     };
     (x, y)
+}
+
+/// The opt-in tooltip's card around `body`, in the theme's tooltip colors.
+fn tooltip_card(theme: &PlotTheme, body: AnyElement) -> AnyElement {
+    view()
+        .min_w(px(136.0))
+        .max_w(px(260.0))
+        .px(px(10.0))
+        .py(px(8.0))
+        .rounded(px(8.0))
+        .bg(theme.tooltip_background)
+        .border_1()
+        .border_color(theme.tooltip_border)
+        .shadow([BoxShadow {
+            offset_x: px(0.0),
+            offset_y: px(4.0),
+            blur: px(12.0),
+            spread: px(0.0),
+            color: nsh_core::Color::rgba(0, 0, 0, 38),
+            inset: false,
+        }])
+        .child(body)
+        .into_element()
 }
 
 /// Build the NSH view tree for a [`RetainedPlot`].
@@ -1037,6 +1065,14 @@ pub(crate) fn build_plot_element(retained: RetainedPlot) -> AnyElement {
 
         let hit_plot = retained.clone();
         let leave_plot = retained.clone();
+        if retained.takes_presses() {
+            let press_plot = retained.clone();
+            root = root.on_mouse_up(move |e: &MouseEvent| {
+                if let Some(m) = press_plot.pointer_hit_test(e.position).first() {
+                    press_plot.emit_press(m.cell, m.mark_index, m.row_index);
+                }
+            });
+        }
         root = root
             .on_mouse_move(move |e: &MouseEvent| {
                 if e.pressed_button.is_some() {
@@ -1069,6 +1105,18 @@ pub(crate) fn build_plot_element(retained: RetainedPlot) -> AnyElement {
         let hover_fade = animated_value(0.0);
         let tip_x = animated_value(0.0);
         let tip_y = animated_value(0.0);
+
+        // `on_hover` hears of each datum the hover shows, by the pointer or
+        // the keys, and of the hover going.
+        let hover_plot = retained.clone();
+        let reported = RefCell::new(None::<usize>);
+        effect(move || {
+            let hit = if hover_active.get() { last_hit.get() } else { None };
+            let index = hit.as_ref().map(|hit| hit.flat_index);
+            if reported.replace(index) != index {
+                hover_plot.emit_hover_hit(hit.as_ref());
+            }
+        });
 
         effect(move || {
             let tsz = tip_size.get();
@@ -1120,6 +1168,19 @@ pub(crate) fn build_plot_element(retained: RetainedPlot) -> AnyElement {
                 step_prev(-1);
             }
         });
+        if retained.takes_presses() {
+            for key in ["Enter", "Space"] {
+                let press_plot = retained.clone();
+                on_key_with(key, key_opts, move |_| {
+                    if focused.get_untracked()
+                        && hover_active.get_untracked()
+                        && let Some(hit) = last_hit.get_untracked()
+                    {
+                        press_plot.emit_press(hit.cell, hit.mark_index, hit.row_index);
+                    }
+                });
+            }
+        }
         on_key_with("Escape", key_opts, move |_| {
             if focused.get_untracked() && hover_active.get_untracked() {
                 hover_active.set(false);
@@ -1154,10 +1215,15 @@ pub(crate) fn build_plot_element(retained: RetainedPlot) -> AnyElement {
                 }
             })
             .child(dynamic(move || {
+                let theme = PlotTheme::current();
+                // The app's one element, made again only with the theme:
+                // it reads no hover here, the app fills it from `on_hover`.
+                if let Some(content) = tooltip_plot.tooltip_content() {
+                    return tooltip_card(&theme, content);
+                }
                 let Some(hit) = last_hit.get() else {
                     return view().into_element();
                 };
-                let theme = PlotTheme::current();
                 let card_body: AnyElement = if let Some(custom) = tooltip_plot.custom_tooltip(&hit)
                 {
                     custom
@@ -1221,28 +1287,17 @@ pub(crate) fn build_plot_element(retained: RetainedPlot) -> AnyElement {
                     }
                     rows.into_element()
                 };
-
-                view()
-                    .min_w(px(136.0))
-                    .max_w(px(260.0))
-                    .px(px(10.0))
-                    .py(px(8.0))
-                    .rounded(px(8.0))
-                    .bg(theme.tooltip_background)
-                    .border_1()
-                    .border_color(theme.tooltip_border)
-                    .shadow([BoxShadow {
-                        offset_x: px(0.0),
-                        offset_y: px(4.0),
-                        blur: px(12.0),
-                        spread: px(0.0),
-                        color: nsh_core::Color::rgba(0, 0, 0, 38),
-                        inset: false,
-                    }])
-                    .child(card_body)
-                    .into_element()
+                tooltip_card(&theme, card_body)
             }));
 
+        if retained.takes_presses() {
+            let press_plot = retained.clone();
+            root = root.on_mouse_up(move |e: &MouseEvent| {
+                if let Some(hit) = press_plot.hit_test(e.position) {
+                    press_plot.emit_press(hit.cell, hit.mark_index, hit.row_index);
+                }
+            });
+        }
         let hit_plot = retained.clone();
         root = root
             .focusable(true)

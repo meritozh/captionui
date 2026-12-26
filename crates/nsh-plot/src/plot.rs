@@ -101,6 +101,15 @@ pub type TooltipFormatter = Rc<dyn Fn(&Table) -> AnyElement>;
 /// Callback invoked whenever the hovered/pointed datum changes (Plot's `plot.value`).
 pub type HoverCallback = Rc<dyn Fn(Option<&Table>)>;
 
+/// Callback invoked with the datum the user presses: the one under the pointer
+/// when a mouse button is released over it, or the keys' hovered one on
+/// Return or Space.
+pub type PressCallback = Rc<dyn Fn(&Table)>;
+
+/// Makes the one element an opt-in tooltip holds for every datum, which the
+/// app fills for the hovered datum [`Plot::on_hover`] reports.
+pub type TooltipContent = Rc<dyn Fn() -> AnyElement>;
+
 /// What the transform pipeline resolves, [`Plot::prepare_marks`]: the facet
 /// grid, each facet's marks and which facets hold any faceted rows.
 pub(crate) type Prepared = (Grid, Vec<Vec<PreparedMark>>, Vec<bool>);
@@ -122,6 +131,8 @@ pub struct Plot {
     marks: Vec<Mark>,
     frame_options: FrameOptions,
     pub(crate) title: PlotTitle,
+    /// What screen readers say of the plot, over its title.
+    pub(crate) accessibility_label: Option<SharedString>,
     legend: LegendPosition,
     /// A heading above the legend's entries, Plot's `legend.label`.
     legend_title: Option<SharedString>,
@@ -160,7 +171,9 @@ pub struct Plot {
     id: SharedString,
     height: Option<f32>,
     pub(crate) tooltip_formatter: Option<TooltipFormatter>,
+    pub(crate) tooltip_content: Option<TooltipContent>,
     pub(crate) on_hover: Option<HoverCallback>,
+    pub(crate) on_press: Option<PressCallback>,
     color_range: Option<ColorRange>,
     color_field: Option<SharedString>,
     /// The field that splits the figure into columns, Plot's `fx`.
