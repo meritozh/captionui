@@ -152,7 +152,7 @@ use typed_marks;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::prelude::*;
+    use crate::test_prelude::*;
 
     #[test]
     fn new_makes_a_mark_of_the_alias_kind() {

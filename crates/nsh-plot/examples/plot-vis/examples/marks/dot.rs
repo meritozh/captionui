@@ -28,97 +28,91 @@ pub fn examples() -> Vec<Example> {
 
 /// `Plot.dot(cars, {x: "economy (mpg)", y: "power (hp)"}).plot({grid: true})`
 fn e01() -> Plot {
-    dot(data::cars())
-        .x("economy (mpg)")
-        .y("power (hp)")
-        .plot()
+    Scatter::cols(data::cars(), "economy (mpg)", "power (hp)")
+        .into_plot()
         .grid(true)
 }
 
 fn e02() -> Plot {
-    Plot::plot()
+    Plot::new()
         .grid(true)
         .inset(10.)
-        .x(|x| x.label("Fuel consumption (gallons per 100 miles)"))
-        .y(|y| y.label("Horsepower"))
-        .mark(
-            dot(data::cars())
-                .x(Channel::number(|d| 100. / d.num("economy (mpg)")))
-                .y("power (hp)"),
+        .x_axis(Axis::new().label("Fuel consumption (gallons per 100 miles)"))
+        .y_axis(Axis::new().label("Horsepower"))
+        .layer(
+            Scatter::from_data(data::cars())
+                .x_by(|d| 100. / d.num("economy (mpg)"))
+                .y_set_col("power (hp)"),
         )
 }
 
 fn e03() -> Plot {
-    Plot::plot()
-        .y(|y| {
-            y.grid(true)
+    Plot::new()
+        .y_axis(
+            Axis::new()
+                .grid(true)
                 .tick_format("+f")
-                .label("Surface temperature anomaly (°F)")
-        })
-        .color(|c| c.scheme("BuRd"))
-        .mark(rule_y([0.]))
-        .mark(
-            dot(data::gistemp())
-                .x("Date")
-                .y("Anomaly")
-                .stroke("Anomaly"),
+                .label("Surface temperature anomaly (°F)"),
         )
+        .color_scale(ColorScale::sequential(Scheme::BuRd))
+        .layer(Rule::y(0.))
+        .layer(Scatter::cols(data::gistemp(), "Date", "Anomaly").stroke_col("Anomaly"))
 }
 
 fn e04() -> Plot {
-    Plot::plot()
+    Plot::new()
         .grid(true)
-        .x(|x| x.label("Daily change (%)").tick_format("+f").percent(true))
-        .y(|y| y.type_name("log").label("Daily trading volume"))
-        .mark(rule_x([0.]))
-        .mark(
-            dot(data::aapl())
-                .x(Channel::number(|d| {
-                    (d.num("Close") - d.num("Open")) / d.num("Open")
-                }))
-                .y("Volume")
-                .r("Volume"),
+        .x_axis(
+            Axis::new()
+                .label("Daily change (%)")
+                .tick_format("+f")
+                .percent(true),
+        )
+        .y_axis(Axis::log().label("Daily trading volume"))
+        .layer(Rule::x(0.))
+        .layer(
+            Scatter::from_data(data::aapl())
+                .x_by(|d| (d.num("Close") - d.num("Open")) / d.num("Open"))
+                .y_set_col("Volume")
+                .radius_col("Volume"),
         )
 }
 
 fn e05() -> Plot {
-    Plot::plot()
+    Plot::new()
         .height(640.)
         .margin_left(60.)
         .grid(true)
-        .x(|x| x.label("Carats"))
-        .y(|y| y.label("Price ($)"))
-        .r(|r| r.range([0., 20.]))
-        .mark(
-            dot(data::diamonds())
-                .x("carat")
-                .y("price")
-                .bin(Thresholds::Count(100))
-                .bin_output("r", GroupReducer::Count),
+        .x_axis(Axis::new().label("Carats"))
+        .y_axis(Axis::new().label("Price ($)"))
+        .radius_scale(NumericScale::new().range(0.0..=20.0))
+        .layer(
+            Scatter::cols(data::diamonds(), "carat", "price")
+                .transform(Bin::count(100).r(Reduce::Count)),
         )
 }
 
 /// `Plot.dot(alphabet, {x: "letter", r: "frequency"}).plot()`
 fn e06() -> Plot {
-    dot(data::alphabet()).x("letter").r("frequency").plot()
+    Scatter::from_data(data::alphabet())
+        .x_set_col("letter")
+        .radius_col("frequency")
+        .into_plot()
 }
 
 fn e07() -> Plot {
-    Plot::plot()
-        .x(|x| x.no_label().tick_padding(6.).tick_size(0.))
-        .y(|y| y.percent(true))
-        .mark(
-            rule_x(data::alphabet())
-                .x("letter")
-                .y("frequency")
+    Plot::new()
+        .x_axis(Axis::new().no_label().tick_padding(6.).tick_size(0.))
+        .y_axis(Axis::new().percent(true))
+        .layer(
+            Rule::x_col(data::alphabet(), "letter")
+                .y_set_col("frequency")
                 .stroke_width(2.),
         )
-        .mark(
-            dot(data::alphabet())
-                .x("letter")
-                .y("frequency")
-                .fill("currentColor")
-                .r(4.),
+        .layer(
+            Scatter::cols(data::alphabet(), "letter", "frequency")
+                .fill(Color::Current)
+                .radius(4.),
         )
 }
 
@@ -127,130 +121,143 @@ fn e08() -> Plot {
     let ages: Vec<Value> = ages.into_iter().map(Value::text).collect();
     // `xy`: each state's population share by age, Plot.normalizeX with the
     // sum basis, grouped by state.
-    let xy = |mark: DotMark| {
-        mark.x("population")
-            .y("state")
-            .z("state")
-            .normalize_x(NormalizeBasis::Sum)
+    let xy = |mark: Scatter<'static, Row>| {
+        mark.x_set_col("population")
+            .y_set_col("state")
+            .series_col("state")
+            .transform(Normalize::x(NormalizeBasis::Sum))
     };
-    Plot::plot()
+    Plot::new()
         .height(660.)
         .no_axes()
         .grid(true)
-        .x(|x| {
-            x.axis(AxisAnchor::Top)
+        .x_axis(
+            Axis::new()
+                .anchor(AxisAnchor::Top)
                 .label("Population (%)")
-                .percent(true)
-        })
-        .color(|c| c.scheme("spectral").domain(ages).legend(true))
-        .mark(rule_x([0.]))
-        .mark(
-            rule_y(stateage.clone())
-                .x("population")
-                .y("state")
-                .z("state")
-                .normalize_x(NormalizeBasis::Sum)
-                .group_y()
-                .group_output("x1", GroupReducer::Min)
-                .group_output("x2", GroupReducer::Max)
-                .sort_domain("y", "x1", false),
+                .percent(true),
         )
-        .mark(xy(dot(stateage.clone())).fill("age").tip_title("age"))
-        .mark(
-            text(stateage)
-                .x("population")
-                .y("state")
-                .z("state")
-                .normalize_x(NormalizeBasis::Sum)
-                .select(Selector::Min("x".into()), Some("state"))
-                .text_anchor(TextAnchor::End)
+        .color_scale(
+            ColorScale::sequential(Scheme::Spectral)
+                .domain(ages)
+                .legend(true),
+        )
+        .layer(Rule::x(0.))
+        .layer(
+            Rule::y_col(stateage.clone(), "state")
+                .x_set_col("population")
+                .series_col("state")
+                .transform(Normalize::x(NormalizeBasis::Sum))
+                .transform(Group::y().x1_out(Reduce::Min).x2_out(Reduce::Max))
+                .sort_domain(SortDomain::y().by_x1()),
+        )
+        .layer(
+            xy(Scatter::from_data(stateage.clone()))
+                .fill_col("age")
+                .tip_title_col("age"),
+        )
+        .layer(
+            Text::from_data(stateage)
+                .x_col("population")
+                .y_col("state")
+                .series_col("state")
+                .transform(Normalize::x(NormalizeBasis::Sum))
+                .transform(Select::min_x().by("state"))
+                .anchor(TextAnchor::End)
                 .dx(-6.)
-                .text("state"),
+                .text_col("state"),
         )
 }
 
 fn e09() -> Plot {
-    Plot::plot()
+    Plot::new()
         .grid(true)
-        .x(|x| x.label("Body mass (g)"))
-        .y(|y| y.label("Flipper length (mm)"))
-        .symbol(|s| s.legend(true))
-        .mark(
-            dot(data::penguins())
-                .x("body_mass_g")
-                .y("flipper_length_mm")
-                .stroke("species")
-                .symbol("species"),
+        .x_axis(Axis::new().label("Body mass (g)"))
+        .y_axis(Axis::new().label("Flipper length (mm)"))
+        .symbol_scale(SymbolScale::new().legend(true))
+        .layer(
+            Scatter::cols(data::penguins(), "body_mass_g", "flipper_length_mm")
+                .stroke_col("species")
+                .symbol_col("species"),
         )
 }
 
 fn e10() -> Plot {
-    dot_x([
-        "circle", "cross", "diamond", "square", "star", "triangle", "wye",
-    ])
-    .fill("currentColor")
-    .symbol(Channel::identity())
-    .plot()
+    Scatter::x(
+        [
+            "circle", "cross", "diamond", "square", "star", "triangle", "wye",
+        ],
+        |&s| s,
+    )
+    .fill(Color::Current)
+    .symbol_by(|&s| s)
+    .into_plot()
 }
 
 fn e11() -> Plot {
-    dot_x([
-        "circle",
-        "plus",
-        "times",
-        "triangle2",
-        "asterisk",
-        "square2",
-        "diamond2",
-    ])
-    .stroke("currentColor")
-    .symbol(Channel::identity())
-    .plot()
+    Scatter::x(
+        [
+            "circle",
+            "plus",
+            "times",
+            "triangle2",
+            "asterisk",
+            "square2",
+            "diamond2",
+        ],
+        |&s| s,
+    )
+    .stroke(Color::Current)
+    .symbol_by(|&s| s)
+    .into_plot()
 }
 
 fn e12() -> Plot {
-    Plot::plot()
+    Plot::new()
         .aspect_ratio(1.)
-        .x(|x| x.label("Age (years)"))
-        .y(|y| {
-            y.grid(true)
+        .x_axis(Axis::new().label("Age (years)"))
+        .y_axis(
+            Axis::new()
+                .grid(true)
                 .label("← Women · Men →")
                 .label_anchor(LabelAnchor::Center)
-                .tick_format(|v: &Value| format_number("", v.as_number().unwrap_or(0.).abs()))
-        })
-        .mark(
-            dot(data::congress())
-                .x(Channel::number(|d| {
+                .tick_format(|v: &Value| format_number("", v.as_number().unwrap_or(0.).abs())),
+        )
+        .layer(
+            Scatter::new(
+                data::congress(),
+                |d| {
                     2023.
                         - d.date("birthday")
                             .map(|b| b.year() as f64)
                             .unwrap_or(f64::NAN)
-                }))
-                .y(Channel::number(|d| {
+                },
+                |d| {
                     if d.text("gender").is_some_and(|g| g == "M") {
                         1.
                     } else {
                         -1.
                     }
-                }))
-                .fill("gender")
-                .tip_title("full_name")
-                .stack_y2(),
+                },
+            )
+            .fill_col("gender")
+            .tip_title_col("full_name")
+            .transform(Stack::y().anchor(StackAnchor::End)),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
 
 fn e13() -> Plot {
-    Plot::plot()
-        .projection("albers-usa")
+    Plot::new()
+        .projection(GeoProjection::albers_usa())
         // The dot page's `statemesh` is `topojson.mesh(us, us.objects.states)`.
-        .mark(geo(data::us().mesh("states", None)).stroke_opacity(0.4))
-        .mark(
-            dot(data::counties())
-                .geo_centroid()
-                .r(NumberChannel::scaled(|d| d.num("population")))
-                .fill("currentColor")
-                .stroke("white")
+        .layer(Geo::shape(data::us().mesh("states", None)).stroke_opacity(0.4))
+        .layer(
+            Scatter::from_data(data::counties())
+                .transform(GeoCentroid)
+                .radius_col("population")
+                .fill(Color::Current)
+                .stroke(Color::WHITE)
                 .stroke_width(1.),
         )
 }

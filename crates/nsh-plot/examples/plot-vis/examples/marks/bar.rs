@@ -17,88 +17,84 @@ pub fn examples() -> Vec<Example> {
 
 /// `Plot.barY(alphabet, {x: "letter", y: "frequency"}).plot()`
 fn e01() -> Plot {
-    bar_y(data::alphabet()).x("letter").y("frequency").plot()
+    Bar::vertical_cols(data::alphabet(), "letter", "frequency").into_plot()
 }
 
 /// `Plot.barY(alphabet, {x: "letter", y: "frequency", sort: {x: "-y"}}).plot()`
 fn e02() -> Plot {
-    bar_y(data::alphabet())
-        .x("letter")
-        .y("frequency")
-        .sort_domain("x", "-y", false)
-        .plot()
+    Bar::vertical_cols(data::alphabet(), "letter", "frequency")
+        .sort_domain(SortDomain::x().by_y().desc())
+        .into_plot()
 }
 
 fn e03() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_left(60.)
-        .x(|x| x.label("Frequency"))
-        .y(|y| y.no_label())
-        .color(|c| c.legend(true))
-        .mark(
-            bar_x(data::penguins())
-                .y("species")
-                .x(Value::Number(1.))
+        .x_axis(Axis::new().label("Frequency"))
+        .y_axis(Axis::new().no_label())
+        .color_scale(ColorScale::new().legend(true))
+        .layer(
+            Bar::horizontal_y_col(data::penguins(), "species")
+                .x_by(|_| 1.)
                 .inset(0.5)
-                .fill("body_mass_g")
-                .sort("body_mass_g", false),
+                .fill_col("body_mass_g")
+                .sort_col("body_mass_g"),
         )
-        .mark(rule_x([0.]))
+        .layer(Rule::x(0.))
 }
 
 fn e04() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_left(130.)
         .no_axes()
-        .x(|x| {
-            x.axis(AxisAnchor::Top).grid(true).tick_format(|v: &Value| {
-                let x = v.as_number().unwrap_or(0.);
-                if x < 0. {
-                    format!("{} BC", -x)
-                } else {
-                    format!("{x} AD")
-                }
-            })
-        })
-        .mark(
-            bar_x(data::civilizations())
-                .x1("start")
-                .x2("end")
-                .y("civilization")
-                .sort_domain("y", "x1", false),
+        .x_axis(
+            Axis::new()
+                .anchor(AxisAnchor::Top)
+                .grid(true)
+                .tick_format(|v: &Value| {
+                    let x = v.as_number().unwrap_or(0.);
+                    if x < 0. {
+                        format!("{} BC", -x)
+                    } else {
+                        format!("{x} AD")
+                    }
+                }),
         )
-        .mark(
-            text(data::civilizations())
-                .x("start")
-                .y("civilization")
-                .text("civilization")
-                .text_anchor(TextAnchor::End)
+        .layer(
+            Bar::horizontal_y_col(data::civilizations(), "civilization")
+                .x1_col("start")
+                .x2_col("end")
+                .sort_domain(SortDomain::y().by_x1()),
+        )
+        .layer(
+            Text::cols(data::civilizations(), "start", "civilization", "civilization")
+                .anchor(TextAnchor::End)
                 .dx(-3.),
         )
 }
 
 fn e05() -> Plot {
-    let change = |d: &Table| (d.num("2019") - d.num("2010")) / d.num("2010");
-    Plot::plot()
+    let change = |d: &Row| (d.num("2019") - d.num("2010")) / d.num("2010");
+    Plot::new()
         .no_labels()
-        .x(|x| {
-            x.axis(AxisAnchor::Top)
+        .x_axis(
+            Axis::new()
+                .anchor(AxisAnchor::Top)
                 .label("← decrease · Change in population, 2010–2019 (%) · increase →")
                 .label_anchor(LabelAnchor::Center)
                 .tick_format("+")
-                .percent(true)
-        })
-        .color(|c| c.scheme("PiYg").type_name("ordinal"))
-        .mark(
-            bar_x(data::us_state_population())
-                .y("State")
-                .x(Channel::number(change))
-                .fill(ColorChannel::number(move |d| change(d).signum()))
-                .sort_domain("y", "x", false),
+                .percent(true),
         )
-        .mark(grid_x().stroke("white").stroke_opacity(0.5))
-        .mark(axis_y().x(Value::Number(0.)))
-        .mark(rule_x([0.]))
+        .color_scale(ColorScale::ordinal(Scheme::PiYG))
+        .layer(
+            Bar::horizontal_y_col(data::us_state_population(), "State")
+                .x_by(change)
+                .fill_by(move |d| change(d).signum())
+                .sort_domain(SortDomain::y().by_x()),
+        )
+        .layer(GridMark::x().stroke(Color::WHITE).stroke_opacity(0.5))
+        .layer(AxisMark::y().at_x(0.))
+        .layer(Rule::x(0.))
 }
 
 fn e06() -> Plot {
@@ -112,63 +108,60 @@ fn e06() -> Plot {
             (2020., 7794.798739),
         ]
         .map(|(year, population)| {
-            Table::empty()
+            Row::empty()
                 .with("year", Value::Number(year))
                 .with("population", Value::Number(population))
         }),
     );
-    bar_y(timeseries)
-        .x("year")
-        .y("population")
-        .plot()
-        .x(|x| x.tick_format("").interval(1.))
+    Bar::vertical_cols(timeseries, "year", "population")
+        .into_plot()
+        .x_axis(Axis::new().tick_format("").interval(1.))
 }
 
 fn e07() -> Plot {
-    Plot::plot()
-        .x(|x| x.round(true).tick_format("d"))
-        .color(|c| c.scheme("BuRd"))
-        .mark(
-            bar_x(data::hadcrut())
-                .x("year")
-                .fill("anomaly")
+    Plot::new()
+        .x_axis(Axis::new().round(true).tick_format("d"))
+        .color_scale(ColorScale::sequential(Scheme::BuRd))
+        .layer(
+            Bar::horizontal_data(data::hadcrut())
+                .x_col("year")
+                .fill_col("anomaly")
                 .interval(Interval::Step(1.))
                 .inset(0.),
         )
 }
 
 fn e08() -> Plot {
-    Plot::plot()
-        .x(|x| x.percent(true))
-        .mark(
-            bar_x(data::alphabet())
-                .x("frequency")
+    Plot::new()
+        .x_axis(Axis::new().percent(true))
+        .layer(
+            Bar::horizontal_data(data::alphabet())
+                .x_col("frequency")
                 .fill_opacity(0.3)
                 .inset(0.5)
-                .stack_x(),
+                .transform(Stack::x()),
         )
-        .mark(
-            text_x(data::alphabet())
-                .x("frequency")
-                .text("letter")
-                .stack_x(),
+        .layer(
+            Text::x_data(data::alphabet())
+                .x_col("frequency")
+                .text_col("letter")
+                .transform(Stack::x()),
         )
-        .mark(rule_x([0., 1.]))
+        .layer(Rule::x_values([0., 1.]))
 }
 
 fn e09() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_left(60.)
         .margin_right(60.)
         .no_labels()
-        .x(|x| x.label("Frequency"))
-        .y(|y| y.padding(0.))
-        .mark(
-            bar_x(data::penguins())
-                .fy("island")
-                .y("sex")
-                .x(Value::Number(1.))
+        .x_axis(Axis::new().label("Frequency"))
+        .y_axis(Axis::new().padding(0.))
+        .layer(
+            Bar::horizontal_y_col(data::penguins(), "sex")
+                .facet_y_col("island")
+                .x_by(|_| 1.)
                 .inset(0.5),
         )
-        .mark(rule_x([0.]))
+        .layer(Rule::x(0.))
 }

@@ -11,34 +11,27 @@ pub fn examples() -> Vec<Example> {
 }
 
 fn e01() -> Plot {
-    Plot::plot()
-        .color(|c| c.legend(true))
-        .mark(dot(data::olympians()).x("weight").y("height").stroke("sex"))
+    Plot::new()
+        .color_scale(ColorScale::new().legend(true))
+        .layer(Scatter::cols(data::olympians(), "weight", "height").stroke_col("sex"))
 }
 
 fn e02() -> Plot {
-    Plot::plot()
-        .color(|c| c.scheme("BuRd").legend(true))
-        .mark(rule_y([0.]))
-        .mark(
-            dot(data::gistemp())
-                .x("Date")
-                .y("Anomaly")
-                .stroke("Anomaly"),
-        )
+    Plot::new()
+        .color_scale(ColorScale::sequential(Scheme::BuRd).legend(true))
+        .rule_y(0.)
+        .layer(Scatter::cols(data::gistemp(), "Date", "Anomaly").stroke_col("Anomaly"))
 }
 
 fn e03() -> Plot {
-    Plot::plot()
+    Plot::new()
         .grid(true)
-        .x(|x| x.label("Body mass (g)"))
-        .y(|y| y.label("Flipper length (mm)"))
-        .symbol(|s| s.legend(true))
-        .mark(
-            dot(data::penguins())
-                .x("body_mass_g")
-                .y("flipper_length_mm")
-                .stroke("species")
-                .symbol("species"),
+        .x_axis(Axis::new().label("Body mass (g)"))
+        .y_axis(Axis::new().label("Flipper length (mm)"))
+        .symbol_scale(SymbolScale::new().legend(true))
+        .layer(
+            Scatter::cols(data::penguins(), "body_mass_g", "flipper_length_mm")
+                .stroke_col("species")
+                .symbol_col("species"),
         )
 }

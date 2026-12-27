@@ -21,7 +21,7 @@ pub(super) fn random_lcg(seed: u32) -> impl FnMut() -> f64 {
 fn numbers() -> Dataset {
     let mut random = random_lcg(42);
     Dataset::new((0..20).map(|i| {
-        Table::empty()
+        Row::empty()
             .with(VALUE, Value::Number(random()))
             .with("$index", Value::Number(i as f64))
     }))
@@ -38,11 +38,11 @@ fn numbers() -> Dataset {
 /// })
 /// ```
 fn e01() -> Plot {
-    Plot::plot()
-        .mark(
-            line_y(numbers())
-                .y(Channel::identity())
+    Plot::new()
+        .layer(
+            Line::y_data(numbers())
+                .y_col(VALUE)
                 .curve(Curve::CatmullRom),
         )
-        .mark(dot_y(numbers()).y(Channel::identity()).x("$index"))
+        .layer(Scatter::y_data(numbers()).y_identity().x_set_col("$index"))
 }

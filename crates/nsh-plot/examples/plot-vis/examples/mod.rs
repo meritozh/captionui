@@ -2,12 +2,11 @@
 //! (Features, Marks, Transforms, Interactions), a page per topic, and the
 //! page's examples in order.
 //!
-//! Each example is the docs' JavaScript, kept verbatim in `plot-docs.json`,
-//! and its port: the Rust that builds the same chart.
+//! Each example's Rust code snippet and metadata live in `plot-docs.json`,
+//! synchronized directly from each example's `fn eNN() -> Plot` body.
 
 use std::sync::OnceLock;
 
-use nsh_plot::Plot;
 use nsh_plot::prelude::*;
 
 pub mod features;
@@ -163,23 +162,29 @@ pub fn pre_projected_rows(
 
 /// [`pre_projected`]'s plot: linear x and y pinned to the projection's
 /// frame, a pixel a unit both ways.
-pub fn pre_projected_plot([[x0, y0], [x1, y1]]: [[f64; 2]; 2]) -> nsh_plot::Plot {
-    nsh_plot::Plot::plot()
+pub fn pre_projected_plot([[x0, y0], [x1, y1]]: [[f64; 2]; 2]) -> Plot {
+    Plot::new()
         .no_axes()
         .margin(0.)
         .aspect_ratio(1.)
-        .x(move |x| x.domain([x0, x1]).nice(false).zero(false))
+        .x_axis(Axis::new().domain(x0..=x1).nice(false).zero(false))
         // Projected y grows downward.
-        .y(move |y| y.domain([y0, y1]).reverse(true).nice(false).zero(false))
+        .y_axis(
+            Axis::new()
+                .domain(y0..=y1)
+                .reverse(true)
+                .nice(false)
+                .zero(false),
+        )
 }
 
 /// A geometry's lines through the same fitted projection as
-/// [`pre_projected`], as a `line` mark (one series per path), so a map can
+/// [`pre_projected`], as a [`Line`] layer (one series per path), so a map can
 /// sit under pre-projected points.
 pub fn pre_projected_lines(
-    geometry: &nsh_plot::Geometry,
-    projection: &nsh_plot::GeoProjection,
-) -> nsh_plot::mark::LineMark {
+    geometry: &Geometry,
+    projection: &GeoProjection,
+) -> Line<'static, Row> {
     let fitted = projection.fit(1000., 1000.);
     let rows = fitted
         .paths(geometry)
@@ -187,16 +192,14 @@ pub fn pre_projected_lines(
         .enumerate()
         .flat_map(|(i, (path, _))| {
             path.into_iter().map(move |[x, y]| {
-                nsh_plot::Table::empty()
-                    .with("x", nsh_plot::Value::Number(x))
-                    .with("y", nsh_plot::Value::Number(y))
-                    .with("path", nsh_plot::Value::Number(i as f64))
+                Row::empty()
+                    .with("x", Value::Number(x))
+                    .with("y", Value::Number(y))
+                    .with("path", Value::Number(i as f64))
             })
         });
-    nsh_plot::marks::line(nsh_plot::Dataset::new(rows))
-        .x("x")
-        .y("y")
-        .z("path")
+    Line::cols(Dataset::new(rows), "x", "y")
+        .series_col("path")
         .clip(true)
 }
 

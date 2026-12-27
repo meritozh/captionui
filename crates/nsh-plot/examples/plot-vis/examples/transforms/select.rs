@@ -13,61 +13,49 @@ pub fn examples() -> Vec<Example> {
 
 /// `Plot.text(aapl, Plot.selectLast({x: "Date", y: "Close", text: "Close", frameAnchor: "bottom", dy: -6}))`
 fn e01() -> Plot {
-    Plot::plot()
-        .y(|y| y.grid(true))
-        .mark(rule_y([0.]))
-        .mark(line(data::aapl()).x("Date").y("Close"))
-        .mark(
-            text(data::aapl())
-                .x("Date")
-                .y("Close")
-                .text("Close")
+    Plot::new()
+        .y_axis(Axis::new().grid(true))
+        .layer(Rule::y(0.))
+        .layer(Line::cols(data::aapl(), "Date", "Close"))
+        .layer(
+            Text::cols(data::aapl(), "Date", "Close", "Close")
                 .frame_anchor(FrameAnchor::Bottom)
                 .dy(-6.)
-                .select(Selector::Last, None::<&str>),
+                .transform(Select::last()),
         )
 }
 
 /// The lowest and highest closes, `Plot.selectMinY` and `Plot.selectMaxY`.
 fn e02() -> Plot {
-    Plot::plot()
-        .y(|y| y.grid(true))
-        .mark(rule_y([0.]))
-        .mark(line(data::aapl()).x("Date").y("Close"))
-        .mark(
-            text(data::aapl())
-                .x("Date")
-                .y("Close")
-                .text("Close")
+    Plot::new()
+        .y_axis(Axis::new().grid(true))
+        .layer(Rule::y(0.))
+        .layer(Line::cols(data::aapl(), "Date", "Close"))
+        .layer(
+            Text::cols(data::aapl(), "Date", "Close", "Close")
                 .frame_anchor(FrameAnchor::Top)
                 .dy(6.)
-                .select(Selector::Min("y".into()), None::<&str>),
+                .transform(Select::min_y()),
         )
-        .mark(
-            text(data::aapl())
-                .x("Date")
-                .y("Close")
-                .text("Close")
+        .layer(
+            Text::cols(data::aapl(), "Date", "Close", "Close")
                 .frame_anchor(FrameAnchor::Bottom)
                 .dy(-6.)
-                .select(Selector::Max("y".into()), None::<&str>),
+                .transform(Select::max_y()),
         )
 }
 
 /// `Plot.text(stocks, Plot.selectLast({x: "Date", y: "Close", z: "Symbol", text: "Symbol", textAnchor: "start", dx: 3}))`
 fn e03() -> Plot {
-    Plot::plot()
-        .y(|y| y.grid(true))
-        .mark(rule_y([0.]))
-        .mark(line(stocks()).x("Date").y("Close").stroke("Symbol"))
-        .mark(
-            text(stocks())
-                .x("Date")
-                .y("Close")
-                .z("Symbol")
-                .text("Symbol")
-                .text_anchor(TextAnchor::Start)
+    Plot::new()
+        .y_axis(Axis::new().grid(true))
+        .layer(Rule::y(0.))
+        .layer(Line::cols(stocks(), "Date", "Close").stroke_col("Symbol"))
+        .layer(
+            Text::cols(stocks(), "Date", "Close", "Symbol")
+                .series_col("Symbol")
+                .anchor(TextAnchor::Start)
                 .dx(3.)
-                .select(Selector::Last, Some("Symbol")),
+                .transform(Select::last().by("Symbol")),
         )
 }

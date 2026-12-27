@@ -18,7 +18,7 @@ pub fn examples() -> Vec<Example> {
 }
 
 /// The docs' `volcano`: Maunga Whau's elevation, `{width: 87, height: 61, values}`.
-fn volcano() -> (usize, usize, Dataset) {
+fn volcano() -> (usize, usize, Vec<f64>) {
     let json = data::json("volcano.json");
     let width = json["width"].as_u64().unwrap_or(87) as usize;
     let height = json["height"].as_u64().unwrap_or(61) as usize;
@@ -28,7 +28,7 @@ fn volcano() -> (usize, usize, Dataset) {
         .flatten()
         .map(|v| v.as_f64().unwrap_or(f64::NAN))
         .collect();
-    (width, height, Dataset::values_of(values))
+    (width, height, values)
 }
 
 /// The docs' `grid`: `d3.cross(d3.range(10), d3.range(10), (x, y) => x * y)`,
@@ -39,7 +39,7 @@ fn grid() -> Dataset {
             .flat_map(|x| (0..10).map(move |y| f64::from(x * y)))
             .enumerate()
             .map(|(i, value)| {
-                Table::empty()
+                Row::empty()
                     .with(nsh_plot::table::VALUE, value)
                     .with("index", i as f64)
             }),
@@ -47,11 +47,11 @@ fn grid() -> Dataset {
 }
 
 /// `x: (d, i) => i % grid.width + 0.5, y: (d, i) => Math.floor(i / grid.width) + 0.5`
-fn grid_text() -> TextMark {
-    text(grid())
-        .text(Channel::identity())
-        .x(Channel::number(|d| d.num("index") % 10. + 0.5))
-        .y(Channel::number(|d| (d.num("index") / 10.).floor() + 0.5))
+fn grid_text() -> Text<'static, Row> {
+    Text::from_data(grid())
+        .text_identity()
+        .x_by(|d| d.num("index") % 10. + 0.5)
+        .y_by(|d| (d.num("index") / 10.).floor() + 0.5)
 }
 
 /// The docs' `vapor`: NASA's water vapor for November 2022, 360 × 180, with
@@ -76,11 +76,9 @@ fn vapor() -> Dataset {
 }
 
 /// `Plot.raster(ca55, {x: "LONGITUDE", y: "LATITUDE", fill: "MAG_IGRF90", interpolate})`
-fn ca55_raster(interpolate: &str) -> RasterMark {
-    raster(data::ca55())
-        .x("LONGITUDE")
-        .y("LATITUDE")
-        .fill("MAG_IGRF90")
+fn ca55_raster(interpolate: Interpolate) -> Raster<'static, Row> {
+    Raster::cols(data::ca55(), "LONGITUDE", "LATITUDE")
+        .fill_col("MAG_IGRF90")
         .interpolate(interpolate)
 }
 
@@ -94,9 +92,9 @@ fn ca55_raster(interpolate: &str) -> RasterMark {
 /// ```
 fn e01() -> Plot {
     let (width, height, values) = volcano();
-    Plot::plot()
-        .color(|c| c.label("Elevation (m)").legend(true))
-        .mark(raster(values).grid(width, height))
+    Plot::new()
+        .color_scale(ColorScale::new().label("Elevation (m)").legend(true))
+        .layer(Raster::from_grid(values, width, height))
 }
 
 /// ```js
@@ -115,11 +113,11 @@ fn e01() -> Plot {
 /// })
 /// ```
 fn e02() -> Plot {
-    Plot::plot()
+    Plot::new()
         .grid(true)
-        .x(|x| x.domain([0., 10.]).label("column"))
-        .y(|y| y.domain([0., 10.]).label("row"))
-        .mark(grid_text().fill(ColorChannel::identity()))
+        .x_axis(Axis::new().domain(0.0..=10.0).label("column"))
+        .y_axis(Axis::new().domain(0.0..=10.0).label("row"))
+        .layer(grid_text().fill_identity())
 }
 
 /// ```js
@@ -139,62 +137,60 @@ fn e02() -> Plot {
 ///   ]
 /// })
 /// ```
-///
-/// `imageRendering` has no port: the cells are painted flat, as pixelated.
 fn e03() -> Plot {
-    Plot::plot()
-        .mark(raster(grid()).grid(10, 10))
-        .mark(grid_text().fill("white"))
+    Plot::new()
+        .layer(
+            Raster::from_data(grid())
+                .grid(10, 10)
+                .rendering(ImageRendering::Pixelated),
+        )
+        .layer(grid_text().fill(Color::WHITE))
 }
 
 /// `Plot.dot(ca55, {x: "LONGITUDE", y: "LATITUDE", fill: "MAG_IGRF90"}).plot({color: {type: "diverging"}})`
 fn e04() -> Plot {
-    dot(data::ca55())
-        .x("LONGITUDE")
-        .y("LATITUDE")
-        .fill("MAG_IGRF90")
-        .plot()
-        .color(|c| c.type_name("diverging"))
+    Scatter::cols(data::ca55(), "LONGITUDE", "LATITUDE")
+        .fill_col("MAG_IGRF90")
+        .into_plot()
+        .color_scale(ColorScale::typed(ScaleType::Diverging))
 }
 
 /// `Plot.line(ca55, {x: "LONGITUDE", y: "LATITUDE", stroke: "MAG_IGRF90", z: "LINE_NUMB-SEG"}).plot({color: {type: "diverging"}})`
 fn e05() -> Plot {
-    line(data::ca55())
-        .x("LONGITUDE")
-        .y("LATITUDE")
-        .stroke("MAG_IGRF90")
-        .z("LINE_NUMB-SEG")
-        .plot()
-        .color(|c| c.type_name("diverging"))
+    Line::cols(data::ca55(), "LONGITUDE", "LATITUDE")
+        .stroke_col("MAG_IGRF90")
+        .series_col("LINE_NUMB-SEG")
+        .into_plot()
+        .color_scale(ColorScale::typed(ScaleType::Diverging))
 }
 
 /// `Plot.raster(ca55, {x: "LONGITUDE", y: "LATITUDE", fill: "MAG_IGRF90", interpolate: "nearest"}).plot({color: {type: "diverging"}})`
 fn e06() -> Plot {
-    ca55_raster("nearest")
-        .plot()
-        .color(|c| c.type_name("diverging"))
+    ca55_raster(Interpolate::Nearest)
+        .into_plot()
+        .color_scale(ColorScale::typed(ScaleType::Diverging))
 }
 
 /// `Plot.raster(ca55, {x: "LONGITUDE", y: "LATITUDE", fill: "MAG_IGRF90", interpolate: "barycentric"}).plot({color: {type: "diverging"}})`
 fn e07() -> Plot {
-    ca55_raster("barycentric")
-        .plot()
-        .color(|c| c.type_name("diverging"))
+    ca55_raster(Interpolate::Barycentric)
+        .into_plot()
+        .color_scale(ColorScale::typed(ScaleType::Diverging))
 }
 
 /// `Plot.raster(ca55, {x: "LONGITUDE", y: "LATITUDE", fill: "MAG_IGRF90", interpolate: "random-walk"}).plot({color: {type: "diverging"}})`
 fn e08() -> Plot {
-    ca55_raster("random-walk")
-        .plot()
-        .color(|c| c.type_name("diverging"))
+    ca55_raster(Interpolate::RandomWalk)
+        .into_plot()
+        .color_scale(ColorScale::typed(ScaleType::Diverging))
 }
 
 /// `Plot.raster(ca55, {x: "LONGITUDE", y: "LATITUDE", fill: "MAG_IGRF90", interpolate: "random-walk", blur: 5}).plot({color: {type: "diverging"}})`
 fn e09() -> Plot {
-    ca55_raster("random-walk")
+    ca55_raster(Interpolate::RandomWalk)
         .blur(5.)
-        .plot()
-        .color(|c| c.type_name("diverging"))
+        .into_plot()
+        .color_scale(ColorScale::typed(ScaleType::Diverging))
 }
 
 /// ```js
@@ -207,20 +203,18 @@ fn e09() -> Plot {
 /// })
 /// ```
 fn e10() -> Plot {
-    Plot::plot()
-        .color(|c| c.legend(true))
-        .mark(
-            raster(data::penguins())
-                .x("culmen_length_mm")
-                .y("culmen_depth_mm")
-                .fill("species")
-                .interpolate("random-walk"),
+    Plot::new()
+        .color_scale(ColorScale::new().legend(true))
+        .layer(
+            Raster::cols(data::penguins(), "culmen_length_mm", "culmen_depth_mm")
+                .fill_col("species")
+                .interpolate(Interpolate::RandomWalk),
         )
-        .mark(
-            dot(data::penguins())
-                .x("culmen_length_mm")
-                .y("culmen_depth_mm"),
-        )
+        .layer(Scatter::cols(
+            data::penguins(),
+            "culmen_length_mm",
+            "culmen_depth_mm",
+        ))
 }
 
 /// `Plot.raster({fill: mandelbrot, x1: -2, x2: 1, y1: -1.164, y2: 1.164}).plot({aspectRatio: 1})`
@@ -244,25 +238,17 @@ fn e11() -> Plot {
         }
         f64::NAN // undefined
     }
-    raster(Dataset::default())
-        .sample(mandelbrot)
-        .x1(Value::Number(-2.))
-        .x2(Value::Number(1.))
-        .y1(Value::Number(-1.164))
-        .y2(Value::Number(1.164))
-        .plot()
+    Raster::sample(mandelbrot)
+        .bounds(-2., 1., -1.164, 1.164)
+        .into_plot()
         .aspect_ratio(1.)
 }
 
 /// `Plot.raster({x1: -1, x2: 1, y1: -1, y2: 1, fill: (x, y) => Math.atan2(y, x)}).plot()`
 fn e12() -> Plot {
-    raster(Dataset::default())
-        .x1(Value::Number(-1.))
-        .x2(Value::Number(1.))
-        .y1(Value::Number(-1.))
-        .y2(Value::Number(1.))
-        .sample(|x, y| y.atan2(x))
-        .plot()
+    Raster::sample(|x, y| y.atan2(x))
+        .bounds(-1., 1., -1., 1.)
+        .into_plot()
 }
 
 /// ```js
@@ -286,24 +272,22 @@ fn e12() -> Plot {
 /// })
 /// ```
 fn e13() -> Plot {
-    Plot::plot()
+    Plot::new()
         .projection("equal-earth")
-        .color(|c| {
-            c.scheme("BuPu")
-                .domain([0., 6.])
+        .color_scale(
+            ColorScale::new()
+                .scheme(Scheme::BuPu)
+                .domain(0.0..=6.0)
                 .legend(true)
-                .label("Water vapor (cm)")
-        })
-        .mark(
-            raster(vapor())
-                .fill(ColorChannel::identity())
+                .label("Water vapor (cm)"),
+        )
+        .layer(
+            Raster::from_data(vapor())
+                .fill_identity()
                 .grid(360, 180)
-                .x1(Value::Number(-180.))
-                .y1(Value::Number(90.))
-                .x2(Value::Number(180.))
-                .y2(Value::Number(-90.))
-                .interpolate("barycentric")
+                .bounds(-180., 180., 90., -90.)
+                .interpolate(Interpolate::Barycentric)
                 .clip_sphere(),
         )
-        .mark(geo(nsh_plot::geo::sphere()).stroke("black"))
+        .layer(Geo::sphere().stroke(Color::BLACK))
 }

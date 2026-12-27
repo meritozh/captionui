@@ -5,7 +5,6 @@
 //! which is what Plot's `lineY` with an `x` draws.
 
 use crate::prelude::*;
-use nsh_plot::{Anchor, Mapper, WindowReducer};
 
 pub fn examples() -> Vec<Example> {
     vec![
@@ -18,102 +17,85 @@ pub fn examples() -> Vec<Example> {
 }
 
 /// The temperature axis the San Francisco charts share.
-fn temperature_axis(y: nsh_plot::ScaleOptions) -> nsh_plot::ScaleOptions {
-    y.grid(true).label("Temperature (°F)")
+fn temperature_axis() -> Axis {
+    Axis::new().grid(true).label("Temperature (°F)")
 }
 
 /// The daily range with each bound smoothed: `Plot.windowY(k, …)`, with the
 /// docs' default `k` of 7.
 fn e01() -> Plot {
     let k = 7;
-    Plot::plot()
-        .y(temperature_axis)
-        .mark(
-            area_y(data::sftemp())
-                .x("date")
-                .y1("low")
-                .y2("high")
-                .fill_opacity(0.3),
+    Plot::new()
+        .y_axis(temperature_axis())
+        .layer(Area::vertical_band_cols(data::sftemp(), "date", "low", "high").fill_opacity(0.3))
+        .layer(
+            Line::cols(data::sftemp(), "date", "low")
+                .stroke(Color::blue())
+                .transform(Window::new(k).mean().anchor(Anchor::Middle)),
         )
-        .mark(
-            line(data::sftemp())
-                .x("date")
-                .y("low")
-                .stroke("blue")
-                .window(k, WindowReducer::Mean, Anchor::Middle),
-        )
-        .mark(
-            line(data::sftemp())
-                .x("date")
-                .y("high")
-                .stroke("red")
-                .window(k, WindowReducer::Mean, Anchor::Middle),
+        .layer(
+            Line::cols(data::sftemp(), "date", "high")
+                .stroke(Color::red())
+                .transform(Window::new(k).mean().anchor(Anchor::Middle)),
         )
 }
 
 /// `Plot.windowY({k: 28, anchor}, {x: "date", y: "high"})`, with the docs'
 /// default `anchor` of `"end"`.
 fn e02() -> Plot {
-    Plot::plot()
-        .y(temperature_axis)
-        .mark(line(data::sftemp()).x("date").y("high").stroke_opacity(0.3))
-        .mark(
-            line(data::sftemp())
-                .x("date")
-                .y("high")
-                .window(28, WindowReducer::Mean, Anchor::End),
+    Plot::new()
+        .y_axis(temperature_axis())
+        .layer(Line::cols(data::sftemp(), "date", "high").stroke_opacity(0.3))
+        .layer(
+            Line::cols(data::sftemp(), "date", "high")
+                .transform(Window::new(28).mean().anchor(Anchor::End)),
         )
 }
 
 /// `Plot.windowY({k: 28, anchor: "end", strict}, {x: "date", y: "low"})`,
 /// with the docs' default `strict` of `true`.
 fn e03() -> Plot {
-    Plot::plot()
-        .y(temperature_axis)
-        .mark(line(data::sftemp()).x("date").y("low").stroke_opacity(0.3))
-        .mark(
-            line(data::sftemp())
-                .x("date")
-                .y("low")
-                .window(28, WindowReducer::Mean, Anchor::End)
-                .window_strict(true),
+    Plot::new()
+        .y_axis(temperature_axis())
+        .layer(Line::cols(data::sftemp(), "date", "low").stroke_opacity(0.3))
+        .layer(
+            Line::cols(data::sftemp(), "date", "low")
+                .transform(Window::new(28).mean().anchor(Anchor::End).strict(true)),
         )
 }
 
 /// The 28-day minimum, maximum and median of the lows.
 fn e04() -> Plot {
-    let smoothed = |reducer: WindowReducer, stroke: &str| {
-        let mark = line(data::sftemp())
-            .x("date")
-            .y("low")
-            .window(28, reducer, Anchor::Middle);
-        if stroke.is_empty() {
-            mark
-        } else {
-            mark.stroke(stroke)
+    let smoothed = |reducer: WindowReducer, stroke: Option<Color>| {
+        let line = Line::cols(data::sftemp(), "date", "low")
+            .transform(Window::new(28).reducer(reducer).anchor(Anchor::Middle));
+        match stroke {
+            Some(color) => line.stroke(color),
+            None => line,
         }
     };
-    Plot::plot()
-        .y(temperature_axis)
-        .mark(line(data::sftemp()).x("date").y("low").stroke_opacity(0.3))
-        .mark(smoothed(WindowReducer::Min, "blue"))
-        .mark(smoothed(WindowReducer::Max, "red"))
-        .mark(smoothed(WindowReducer::Median, ""))
+    Plot::new()
+        .y_axis(temperature_axis())
+        .layer(Line::cols(data::sftemp(), "date", "low").stroke_opacity(0.3))
+        .layer(smoothed(WindowReducer::Min, Some(Color::blue())))
+        .layer(smoothed(WindowReducer::Max, Some(Color::red())))
+        .layer(smoothed(WindowReducer::Median, None))
 }
 
 /// Each metro division's unemployment, colored by its month-over-month
 /// change: `Plot.map({stroke: Plot.window({k: 2, reduce: "difference"})}, {…, z: "division", stroke: "unemployment"})`.
 fn e05() -> Plot {
-    Plot::plot()
-        .y(|y| y.grid(true))
-        .color(|c| c.scheme("BuYlRd").domain([-0.5, 0.5]))
-        .mark(rule_y([0.]))
-        .mark(
-            line(data::bls_metro_unemployment())
-                .x("date")
-                .y("unemployment")
-                .z("division")
-                .stroke("unemployment")
-                .map_channel("stroke", Mapper::window(2, WindowReducer::Difference)),
+    Plot::new()
+        .y_axis(Axis::new().grid(true))
+        .color_scale(ColorScale::new().scheme(Scheme::BuYlRd).domain(-0.5..=0.5))
+        .layer(Rule::y(0.))
+        .layer(
+            Line::cols(data::bls_metro_unemployment(), "date", "unemployment")
+                .series_col("division")
+                .stroke_col("unemployment")
+                .transform(Map::channel(
+                    "stroke",
+                    Mapper::window(2, WindowReducer::Difference),
+                )),
         )
 }

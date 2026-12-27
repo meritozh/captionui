@@ -14,46 +14,43 @@ pub fn examples() -> Vec<Example> {
 fn e01() -> Plot {
     // The docs' `atop` toggle, checked by default.
     let atop = true;
-    let plot = Plot::plot()
-        .x(|x| x.axis(AxisAnchor::Top).percent(true).grid(!atop))
-        .mark(
-            bar_x(data::alphabet())
-                .x("frequency")
-                .y("letter")
-                .sort_domain("y", "width", false),
+    let plot = Plot::new()
+        .x_axis(Axis::new().anchor(AxisAnchor::Top).percent(true).grid(!atop))
+        .layer(
+            Bar::horizontal_cols(data::alphabet(), "frequency", "letter")
+                .sort_domain(SortDomain::y().by_width()),
         );
     let plot = if atop {
-        plot.mark(
-            grid_x()
+        plot.layer(
+            GridMark::x()
                 .tick_interval(Interval::from(1.))
-                .stroke("var(--vp-c-bg)")
+                .stroke(Color::Background)
                 .stroke_opacity(0.5),
         )
     } else {
         plot
     };
-    plot.mark(rule_x([0.]))
+    plot.layer(Rule::x(0.))
 }
 
 /// `Plot.gridX().plot({x: {type: "linear"}})`
 fn e02() -> Plot {
-    grid_x().plot().x(|x| x.type_name("linear"))
+    GridMark::x().into_plot().x_axis(Axis::linear())
 }
 
 /// `Plot.gridX(d3.range(101), {stroke: Plot.identity, strokeOpacity: 1}).plot()`
 fn e03() -> Plot {
-    grid_x()
-        .data((0..101).map(f64::from).collect::<Vec<_>>())
-        .stroke(ColorChannel::identity())
+    GridMark::x_values((0..101).map(f64::from))
+        .stroke_identity()
         .stroke_opacity(1.)
-        .plot()
+        .into_plot()
 }
 
 /// `Plot.gridX({strokeDasharray: "2", strokeOpacity: 1}).plot({x: {type: "linear"}})`
 fn e04() -> Plot {
-    grid_x()
+    GridMark::x()
         .dash([2.])
         .stroke_opacity(1.)
-        .plot()
-        .x(|x| x.type_name("linear"))
+        .into_plot()
+        .x_axis(Axis::linear())
 }

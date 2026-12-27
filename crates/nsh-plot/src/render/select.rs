@@ -70,24 +70,50 @@ pub(super) fn outlier_flags<R: GroupRow>(rows: impl Iterator<Item = R>, axis: Ax
         .collect()
 }
 
-/// Keep the row of each group with the least or greatest value on the
-/// selector's axis, Plot's `selectMinX` and its siblings.
+/// Keep one row per group: first, last, or the row with the least or greatest
+/// value on the selector's axis, Plot's `selectFirst`/`selectLast`/`selectMinX`
+/// and siblings.
 pub(super) fn select_rows(
     rows: Vec<PreparedRow>,
     config: &crate::mark::SelectConfig,
 ) -> Vec<PreparedRow> {
+    let group_key = |row: &PreparedRow| match &config.group {
+        Some(field) => row.row.value(field).key(),
+        None => row
+            .z
+            .as_ref()
+            .map(Value::key)
+            .unwrap_or_else(|| Value::Null.key()),
+    };
+
+    if matches!(config.selector, Selector::First | Selector::Last) {
+        let want_last = matches!(config.selector, Selector::Last);
+        let mut best: Vec<(crate::value::ValueKey, usize)> = Vec::new();
+        for (i, row) in rows.iter().enumerate() {
+            let group = group_key(row);
+            match best.iter_mut().find(|(g, _)| *g == group) {
+                Some(entry) => {
+                    if want_last {
+                        entry.1 = i;
+                    }
+                }
+                None => best.push((group, i)),
+            }
+        }
+        let keep: std::collections::HashSet<usize> = best.into_iter().map(|(_, i)| i).collect();
+        return rows
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| keep.contains(i))
+            .map(|(_, row)| row)
+            .collect();
+    }
+
     let along_x = config.axis == Some(Axis::X);
     let want_max = matches!(config.selector, Selector::Max(_));
     let mut best: Vec<(crate::value::ValueKey, usize, f64)> = Vec::new();
     for (i, row) in rows.iter().enumerate() {
-        let group = match &config.group {
-            Some(field) => row.row.value(field).key(),
-            None => row
-                .z
-                .as_ref()
-                .map(Value::key)
-                .unwrap_or_else(|| Value::Null.key()),
-        };
+        let group = group_key(row);
         let Some(v) = (if along_x {
             row.x_value()
         } else {

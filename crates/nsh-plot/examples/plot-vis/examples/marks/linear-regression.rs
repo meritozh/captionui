@@ -12,13 +12,11 @@ pub fn examples() -> Vec<Example> {
 }
 
 fn e01() -> Plot {
-    Plot::plot()
-        .mark(dot(data::cars()).x("weight (lb)").y("power (hp)"))
-        .mark(
-            linear_regression_y(data::cars())
-                .x("weight (lb)")
-                .y("power (hp)")
-                .stroke("red"),
+    Plot::new()
+        .layer(Scatter::cols(data::cars(), "weight (lb)", "power (hp)"))
+        .layer(
+            LinearRegression::y_cols(data::cars(), "weight (lb)", "power (hp)")
+                .stroke(Color::red()),
         )
 }
 
@@ -26,65 +24,50 @@ fn e01() -> Plot {
 fn e02() -> Plot {
     let m = 50;
     let first: Dataset = data::cars().rows().iter().take(m).cloned().collect();
-    Plot::plot()
-        .mark(
-            dot(data::cars())
-                .x("weight (lb)")
-                .y("power (hp)")
-                .fill("currentColor")
+    Plot::new()
+        .layer(
+            Scatter::cols(data::cars(), "weight (lb)", "power (hp)")
+                .fill(Color::Current)
                 .fill_opacity(0.2),
         )
-        .mark(dot(first.clone()).x("weight (lb)").y("power (hp)"))
-        .mark(
-            linear_regression_y(first)
-                .x("weight (lb)")
-                .y("power (hp)")
-                .stroke("red"),
+        .layer(Scatter::cols(first.clone(), "weight (lb)", "power (hp)"))
+        .layer(
+            LinearRegression::y_cols(first, "weight (lb)", "power (hp)").stroke(Color::red()),
         )
 }
 
 fn e03() -> Plot {
-    Plot::plot()
+    Plot::new()
         .grid(true)
-        .color(|c| c.legend(true))
-        .mark(
-            dot(data::penguins())
-                .x("culmen_length_mm")
-                .y("culmen_depth_mm")
-                .fill("species"),
+        .color_scale(ColorScale::new().legend(true))
+        .layer(
+            Scatter::cols(data::penguins(), "culmen_length_mm", "culmen_depth_mm")
+                .fill_col("species"),
         )
-        .mark(
-            linear_regression_y(data::penguins())
-                .x("culmen_length_mm")
-                .y("culmen_depth_mm")
-                .stroke("species"),
+        .layer(
+            LinearRegression::y_cols(data::penguins(), "culmen_length_mm", "culmen_depth_mm")
+                .stroke_col("species"),
         )
-        .mark(
-            linear_regression_y(data::penguins())
-                .x("culmen_length_mm")
-                .y("culmen_depth_mm"),
-        )
+        .layer(LinearRegression::y_cols(
+            data::penguins(),
+            "culmen_length_mm",
+            "culmen_depth_mm",
+        ))
 }
 
 fn e04() -> Plot {
-    Plot::plot()
-        .mark(
-            dot(data::cars())
-                .x("weight (lb)")
-                .y("power (hp)")
+    Plot::new()
+        .layer(
+            Scatter::cols(data::cars(), "weight (lb)", "power (hp)")
                 .stroke_opacity(0.5)
-                .r(2.),
+                .radius(2.),
         )
-        .mark(
-            linear_regression_y(data::cars())
-                .x("weight (lb)")
-                .y("power (hp)")
-                .stroke("steelblue"),
+        .layer(
+            LinearRegression::y_cols(data::cars(), "weight (lb)", "power (hp)")
+                .stroke(Color::steel_blue()),
         )
-        .mark(
-            linear_regression_x(data::cars())
-                .x("weight (lb)")
-                .y("power (hp)")
-                .stroke("orange"),
+        .layer(
+            LinearRegression::x_cols(data::cars(), "weight (lb)", "power (hp)")
+                .stroke(Color::orange()),
         )
 }

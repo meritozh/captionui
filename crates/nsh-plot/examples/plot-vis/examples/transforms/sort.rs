@@ -1,7 +1,6 @@
 //! Sort transform: `transforms/sort.md`.
 
 use crate::prelude::*;
-use nsh_plot::{Dodge, DodgeAnchor};
 
 pub fn examples() -> Vec<Example> {
     vec![
@@ -20,56 +19,48 @@ pub fn examples() -> Vec<Example> {
 /// Gap: a sort by channel is missing; sorting on the `population` field,
 /// which the `r` channel reads, gives the same order.
 fn e01() -> Plot {
-    Plot::plot()
+    Plot::new()
         .projection("albers-usa")
-        .mark(geo(data::us().mesh("states", None)).stroke_opacity(0.4))
-        .mark(
-            dot(data::counties())
-                .geo_centroid()
-                .r(NumberChannel::scaled(|d| d.num("population")))
-                .fill("currentColor")
-                .stroke("var(--vp-c-bg)")
+        .layer(Geo::shape(data::us().mesh("states", None)).stroke_opacity(0.4))
+        .layer(
+            Scatter::from_data(data::counties())
+                .transform(GeoCentroid)
+                .radius_col("population")
+                .fill(Color::Current)
+                .stroke(Color::Background)
                 .stroke_width(1.)
-                .sort("population", true),
+                .sort_desc_col("population"),
         )
 }
 
 /// Michigan's metro divisions drawn red, on top of the rest:
 /// `sort: (d) => /, MI /.test(d.division)`.
-///
-/// Gap: a sort by an accessor is missing; the test is a field computed up
-/// front, which the sort and the stroke both read.
 fn e02() -> Plot {
-    let bls = Dataset::new(data::bls_metro_unemployment().rows().iter().map(|d| {
-        let michigan = d.value("division").label().contains(", MI ");
-        d.clone().with("michigan", Value::Bool(michigan))
-    }));
-    Plot::plot()
-        .y(|y| y.grid(true).label("Unemployment (%)"))
-        .color(|c| c.domain([false, true]).colors(["#ccc", "red"]))
-        .mark(rule_y([0.]))
-        .mark(
-            line(bls)
-                .x("date")
-                .y("unemployment")
-                .z("division")
-                .sort("michigan", false)
-                .stroke("michigan"),
+    let michigan = |d: &Row| d.value("division").label().contains(", MI ");
+    Plot::new()
+        .y_axis(Axis::new().grid(true).label("Unemployment (%)"))
+        .color_scale(
+            ColorScale::new()
+                .domain([false, true])
+                .colors([Color::hex(0xcccccc), Color::red()]),
+        )
+        .layer(Rule::y(0.))
+        .layer(
+            Line::cols(data::bls_metro_unemployment(), "date", "unemployment")
+                .series_col("division")
+                .sort_by(michigan)
+                .stroke_by(michigan),
         )
 }
 
 /// `Plot.dotX(cars, Plot.dodgeY({x: "weight (lb)", title: "name", fill: "currentColor", sort: {channel: "x", order}}))`,
 /// with the docs' default `order` of `"ascending"`.
 fn e03() -> Plot {
-    Plot::plot().height(180.).mark(
-        dot_x(data::cars())
-            .x("weight (lb)")
-            .tip_title("name")
-            .fill("currentColor")
-            .sort("weight (lb)", false)
-            .dodge(Dodge {
-                anchor: DodgeAnchor::End,
-                ..Dodge::default()
-            }),
+    Plot::new().height(180.).layer(
+        Scatter::x_col(data::cars(), "weight (lb)")
+            .tip_title_col("name")
+            .fill(Color::Current)
+            .sort_col("weight (lb)")
+            .transform(Dodge::y(DodgeAnchor::End)),
     )
 }

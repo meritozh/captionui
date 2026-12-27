@@ -302,6 +302,26 @@ pub const SYMBOLS_STROKE: [Symbol; 7] = [
 ];
 
 impl Symbol {
+    /// Canonical lowercase name for this symbol.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Circle => "circle",
+            Self::Cross => "cross",
+            Self::Diamond => "diamond",
+            Self::Square => "square",
+            Self::Star => "star",
+            Self::Triangle => "triangle",
+            Self::Wye => "wye",
+            Self::Plus => "plus",
+            Self::Times => "times",
+            Self::Triangle2 => "triangle2",
+            Self::Asterisk => "asterisk",
+            Self::Square2 => "square2",
+            Self::Diamond2 => "diamond2",
+            Self::Hexagon => "hexagon",
+        }
+    }
+
     /// The symbol Plot names `name` (case-insensitive), if any.
     pub fn parse(name: &str) -> Option<Self> {
         Some(match name.to_ascii_lowercase().as_str() {

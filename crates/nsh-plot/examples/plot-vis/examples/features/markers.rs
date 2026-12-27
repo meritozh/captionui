@@ -8,11 +8,9 @@ pub fn examples() -> Vec<Example> {
 
 /// The page's marker control starts at `circle`.
 fn e01() -> Plot {
-    Plot::plot().mark(rule_y([0.])).mark(
-        line_y(data::crimea())
-            .x("date")
-            .y("deaths")
-            .stroke("cause")
-            .marker("circle"),
+    Plot::new().rule_y(0.).layer(
+        Line::y_cols(data::crimea(), "date", "deaths")
+            .stroke_col("cause")
+            .marker(Marker::CircleFill),
     )
 }

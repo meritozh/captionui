@@ -11,24 +11,17 @@ pub fn examples() -> Vec<Example> {
 
 /// `Plot.dot(olympians, {x: "weight", y: "height", stroke: "sex", channels: {name, sport}, tip: true}).plot()`
 fn e01() -> Plot {
-    dot(data::olympians())
-        .x("weight")
-        .y("height")
-        .stroke("sex")
-        .channel("name", "name")
-        .channel("sport", "sport")
-        .tip(true)
-        .plot()
+    Scatter::cols(data::olympians(), "weight", "height")
+        .stroke_col("sex")
+        .channel_col("name", "name")
+        .channel_col("sport", "sport")
+        .tip(Tip::auto())
+        .into_plot()
 }
 
 /// `Plot.plot({marks: [Plot.dot(olympians, ...), Plot.crosshair(olympians, {x: "weight", y: "height"})]})`
 fn e02() -> Plot {
-    Plot::plot()
-        .mark(
-            dot(data::olympians())
-                .x("weight")
-                .y("height")
-                .stroke("sex"),
-        )
-        .mark(crosshair(data::olympians()).x("weight").y("height"))
+    Plot::new()
+        .layer(Scatter::cols(data::olympians(), "weight", "height").stroke_col("sex"))
+        .layer(Crosshair::xy_cols(data::olympians(), "weight", "height"))
 }

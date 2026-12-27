@@ -1,13 +1,12 @@
 //! Regression tests for edge cases found in the library-wide review: number
 //! formatting, tick generation, scale transforms, projections and transforms.
 
-use nsh_plot::scale::BandScale;
+use nsh_plot::scale::{BandScale, Transform};
 use nsh_plot::ticks::{format_linear_tick, linear_ticks, time_ticks};
-use nsh_plot::transform::{self, Thresholds};
+use nsh_plot::transform::{self, Dodge, Select, Thresholds};
 use nsh_plot::value::format_number;
 use nsh_plot::{
-    ContinuousScale, Dataset, Dodge, DodgeAnchor, Projection, Select, Selector, StackOffset, Table,
-    Transform, Value,
+    ContinuousScale, Dataset, DodgeAnchor, Projection, Selector, StackOffset, Table, Value,
 };
 
 #[test]

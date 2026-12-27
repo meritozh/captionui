@@ -1,34 +1,37 @@
 //! The opt-in hover (`Plot::interaction`) on a grid of cells labelled by text
 //! marks: the pointer and the keys land on the cells, never on their labels.
 
-use nsh_plot::prelude::*;
-use nsh_plot::theme::PlotTheme;
-use nsh_plot::{Interaction, ScaleType};
 use nsh_core::prelude::{Size, point, px};
+use nsh_plot::prelude::*;
 
 const SIZE: (f32, f32) = (300., 200.);
+
+struct GridCell {
+    column: &'static str,
+    row: &'static str,
+    label: String,
+}
 
 /// Two columns by two rows of cells, each labelled by a text mark, hovered
 /// by the opt-in layer.
 fn grid() -> RetainedPlot {
-    let rows: Vec<Table> = ["a", "b"]
+    let rows: Vec<GridCell> = ["a", "b"]
         .iter()
-        .flat_map(|column| {
-            ["x", "y"].iter().map(move |row| {
-                Table::empty()
-                    .with("column", Value::text(*column))
-                    .with("row", Value::text(*row))
-                    .with("label", Value::text(format!("{column}{row}")))
+        .flat_map(|&column| {
+            ["x", "y"].iter().map(move |&row| GridCell {
+                column,
+                row,
+                label: format!("{column}{row}"),
             })
         })
         .collect();
-    let plot = Plot::plot()
+    let plot = Plot::new()
         .margin(0.)
         .no_axes()
-        .x(|x| x.r#type(ScaleType::Band).domain(["a", "b"]))
-        .y(|y| y.r#type(ScaleType::Band).domain(["x", "y"]))
-        .mark(cell(rows.clone()).x("column").y("row"))
-        .mark(text(rows).x("column").y("row").text("label"))
+        .x_axis(Axis::band().domain(["a", "b"]))
+        .y_axis(Axis::band().domain(["x", "y"]))
+        .layer(Cell::new(&rows, |d| d.column, |d| d.row))
+        .layer(Text::new_str(&rows, |d| d.column, |d| d.row, |d| &d.label))
         .interaction(Interaction {
             enabled: true,
             crosshair: false,

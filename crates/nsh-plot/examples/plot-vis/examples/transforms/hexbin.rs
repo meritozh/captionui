@@ -15,107 +15,91 @@ use GroupReducer::{Count, Min, Mode};
 
 /// `Plot.dot(olympians, Plot.hexbin({fill: "count"}, {x: "weight", y: "height"}))`
 fn e01() -> Plot {
-    dot(data::olympians())
-        .x("weight")
-        .y("height")
-        .hexbin_output("fill", Count)
-        .plot()
-        .color(|c| c.scheme("YlGnBu"))
+    Scatter::cols(data::olympians(), "weight", "height")
+        .transform(HexbinTransform::new(20.).fill(Count))
+        .into_plot()
+        .color_scale(ColorScale::new().scheme(Scheme::YlGnBu))
 }
 
 /// `Plot.dot(olympians, Plot.hexbin({r: "count"}, {x: "weight", y: "height", binWidth}))`
 fn e02() -> Plot {
-    dot(data::olympians())
-        .x("weight")
-        .y("height")
-        .hexbin_output("r", Count)
-        .hexbin_width(20.)
-        .plot()
+    Scatter::cols(data::olympians(), "weight", "height")
+        .transform(HexbinTransform::new(20.).r(Count))
+        .into_plot()
 }
 
 /// `Plot.hexbin({fill: "count", r: "count"}, {x: "weight", y: "height", stroke: "currentColor"})`
 fn e03() -> Plot {
-    dot(data::olympians())
-        .x("weight")
-        .y("height")
-        .stroke("currentColor")
-        .hexbin_output("fill", Count)
-        .hexbin_output("r", Count)
-        .plot()
-        .color(|c| c.scheme("YlGnBu"))
+    Scatter::cols(data::olympians(), "weight", "height")
+        .stroke(Color::Current)
+        .transform(HexbinTransform::new(20.).fill(Count).r(Count))
+        .into_plot()
+        .color_scale(ColorScale::new().scheme(Scheme::YlGnBu))
 }
 
 /// `Plot.hexbin({fill: "mode", r: "count"}, {x: "weight", y: "height", fill: "sex"})`
 fn e04() -> Plot {
-    dot(data::olympians())
-        .x("weight")
-        .y("height")
-        .fill("sex")
-        .z(Value::Null)
-        .hexbin_output("fill", Mode)
-        .hexbin_output("r", Count)
-        .plot()
+    Scatter::cols(data::olympians(), "weight", "height")
+        .fill_col("sex")
+        .series_by(|_| Value::Null)
+        .transform(HexbinTransform::new(20.).fill(Mode).r(Count))
+        .into_plot()
 }
 
 /// `Plot.hexbin({stroke: "mode", r: "count"}, {x: "weight", y: "height", z: "sex", stroke: "sex"})`
 fn e05() -> Plot {
-    dot(data::olympians())
-        .x("weight")
-        .y("height")
-        .z("sex")
-        .stroke("sex")
-        .hexbin_output("stroke", Mode)
-        .hexbin_output("r", Count)
-        .plot()
+    Scatter::cols(data::olympians(), "weight", "height")
+        .series_col("sex")
+        .stroke_col("sex")
+        .transform(HexbinTransform::new(20.).stroke(Mode).r(Count))
+        .into_plot()
 }
 
 /// `Plot.text(olympians, Plot.hexbin({text: "count"}, {x: "weight", y: "height"}))`
 fn e06() -> Plot {
-    text(data::olympians())
-        .x("weight")
-        .y("height")
-        .hexbin_output("text", Count)
-        .plot()
+    Text::from_data(data::olympians())
+        .x_col("weight")
+        .y_col("height")
+        .transform(HexbinTransform::new(20.).text(Count))
+        .into_plot()
 }
 
 /// The walmarts by decade opened, hexbinned over Albers.
 fn e07() -> Plot {
-    Plot::plot()
+    Plot::new()
         .projection("albers")
-        .r(|r| r.range([0., 16.]))
-        .color(|c| c.scheme("spectral").label("First year opened").legend(true))
-        .mark(geo(data::statemesh()).stroke_opacity(0.5))
-        .mark(geo(data::nation()))
-        .mark(
-            dot(data::walmarts())
-                .x("longitude")
-                .y("latitude")
-                .fill("date")
-                .hexbin_output("r", Count)
-                .hexbin_output("fill", Min),
+        .radius_scale(NumericScale::new().range(0.0..=16.0))
+        .color_scale(
+            ColorScale::new()
+                .scheme(Scheme::Spectral)
+                .label("First year opened")
+                .legend(true),
+        )
+        .layer(Geo::shape(data::statemesh()).stroke_opacity(0.5))
+        .layer(Geo::shape(data::nation()))
+        .layer(
+            Scatter::cols(data::walmarts(), "longitude", "latitude")
+                .fill_col("date")
+                .transform(HexbinTransform::new(20.).r(Count).fill(Min)),
         )
 }
 
 /// `Plot.hexgrid()` under `Plot.dot(olympians, Plot.hexbin({r: "count"}, {…, fill: "currentColor"}))`
 fn e08() -> Plot {
-    Plot::plot().mark(hexgrid()).mark(
-        dot(data::olympians())
-            .x("weight")
-            .y("height")
-            .fill("currentColor")
-            .hexbin_output("r", Count),
+    Plot::new().layer(Hexgrid::new()).layer(
+        Scatter::cols(data::olympians(), "weight", "height")
+            .fill(Color::Current)
+            .transform(HexbinTransform::new(20.).r(Count)),
     )
 }
 
 /// `Plot.circle(olympians, Plot.hexbin({r: "count"}, {x: "weight", y: "height"}))`
 fn e09() -> Plot {
-    dot(data::olympians())
-        .x("weight")
-        .y("height")
-        .symbol("circle")
-        .fill("currentColor")
-        .hexbin_output("r", Count)
-        .plot()
+    Scatter::cols(data::olympians(), "weight", "height")
+        .symbol(Symbol::Circle)
+        .fill(Color::Current)
+        .transform(HexbinTransform::new(20.).r(Count))
+        .into_plot()
 }
 
 /// `{inset: 10}` over e01.
@@ -125,5 +109,5 @@ fn e10() -> Plot {
 
 /// e01 with explicit `Plot.axisX()` and `Plot.axisY()`.
 fn e11() -> Plot {
-    e01().mark(axis_x()).mark(axis_y())
+    e01().layer(AxisMark::x()).layer(AxisMark::y())
 }

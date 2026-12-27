@@ -12,7 +12,7 @@ pub fn examples() -> Vec<Example> {
 }
 
 /// The docs' `/[aeiouy]/i.test(d.letter)`.
-fn is_vowel(d: &Table) -> bool {
+fn is_vowel(d: &Row) -> bool {
     d.value("letter")
         .label()
         .chars()
@@ -20,7 +20,7 @@ fn is_vowel(d: &Table) -> bool {
 }
 
 /// `filter: "highlight"`: the field's truthiness.
-fn highlight(d: &Table) -> bool {
+fn highlight(d: &Row) -> bool {
     match d.value("highlight") {
         Value::Bool(b) => b,
         Value::Number(n) => n != 0.,
@@ -31,16 +31,13 @@ fn highlight(d: &Table) -> bool {
 
 /// `Plot.text(metros, {filter: "highlight", x: "POP_2015", y: "R90_10_2015", text: "nyt_display", …})`
 fn e01() -> Plot {
-    Plot::plot()
+    Plot::new()
         .grid(true)
-        .x(|x| x.type_name("log"))
-        .mark(dot(data::metros()).x("POP_2015").y("R90_10_2015"))
-        .mark(
-            text(data::metros())
+        .x_axis(Axis::log())
+        .layer(Scatter::cols(data::metros(), "POP_2015", "R90_10_2015"))
+        .layer(
+            Text::cols(data::metros(), "POP_2015", "R90_10_2015", "nyt_display")
                 .filter(highlight)
-                .x("POP_2015")
-                .y("R90_10_2015")
-                .text("nyt_display")
                 .frame_anchor(FrameAnchor::Bottom)
                 .dy(-6.),
         )
@@ -48,14 +45,12 @@ fn e01() -> Plot {
 
 /// A bar chart with the vowels outlined, `filter: (d) => /[aeiouy]/i.test(d.letter)`.
 fn e02() -> Plot {
-    Plot::plot()
-        .mark(bar_y(data::alphabet()).x("letter").y("frequency"))
-        .mark(
-            bar_y(data::alphabet())
+    Plot::new()
+        .layer(Bar::vertical_cols(data::alphabet(), "letter", "frequency"))
+        .layer(
+            Bar::vertical_cols(data::alphabet(), "letter", "frequency")
                 .filter(is_vowel)
-                .x("letter")
-                .y("frequency")
-                .stroke("red")
+                .stroke(Color::red())
                 .stroke_width(3.)
                 .inset(-3.), // expand the bars
         )
@@ -63,11 +58,8 @@ fn e02() -> Plot {
 
 /// `Plot.barY(alphabet, {filter: (d) => /[aeiouy]/i.test(d.letter), x: "letter", y: "frequency"})`
 fn e03() -> Plot {
-    Plot::plot().mark(
-        bar_y(data::alphabet())
-            .filter(is_vowel)
-            .x("letter")
-            .y("frequency"),
+    Plot::new().layer(
+        Bar::vertical_cols(data::alphabet(), "letter", "frequency").filter(is_vowel),
     )
 }
 
@@ -81,5 +73,5 @@ fn e04() -> Plot {
             .filter(|d| is_vowel(d))
             .cloned(),
     );
-    Plot::plot().mark(bar_y(vowels).x("letter").y("frequency"))
+    Plot::new().layer(Bar::vertical_cols(vowels, "letter", "frequency"))
 }

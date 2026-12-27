@@ -1,7 +1,6 @@
 //! Difference mark <VersionBadge version="0.6.12" pr="1896" />: `marks/difference.md`.
 
 use crate::prelude::*;
-use nsh_plot::{Anchor, WindowReducer};
 
 pub fn examples() -> Vec<Example> {
     vec![
@@ -29,41 +28,38 @@ fn temperature() -> Dataset {
 }
 
 fn e01() -> Plot {
-    difference_y(data::gistemp())
-        .x("Date")
-        .y("Anomaly")
-        .positive_fill("red")
-        .negative_fill("blue")
-        .tip(true)
-        .plot()
-        .y(|y| y.grid(true))
+    Difference::vertical_single_cols(data::gistemp(), "Date", "Anomaly")
+        .positive_fill(Color::red())
+        .negative_fill(Color::blue())
+        .tip(Tip::auto())
+        .into_plot()
+        .y_axis(Axis::new().grid(true))
 }
 
 fn e02() -> Plot {
-    difference_y(data::gistemp())
-        .x("Date")
-        .y("Anomaly")
-        .positive_fill("red")
-        .negative_fill("blue")
-        .window(12 * 2, WindowReducer::Mean, Anchor::Middle)
-        .tip(true)
-        .plot()
-        .y(|y| y.grid(true))
+    Difference::vertical_single_cols(data::gistemp(), "Date", "Anomaly")
+        .positive_fill(Color::red())
+        .negative_fill(Color::blue())
+        .transform(Window::new(12 * 2).mean().anchor(Anchor::Middle))
+        .tip(Tip::auto())
+        .into_plot()
+        .y_axis(Axis::new().grid(true))
 }
 
 fn e03() -> Plot {
-    Plot::plot()
-        .x(|x| x.tick_format("%b"))
-        .y(|y| y.grid(true).label("Travelers"))
-        .mark(
-            axis_y()
-                .axis_label("Travelers per day (thousands, 2020 vs. 2019)")
+    Plot::new()
+        .x_axis(Axis::new().tick_format("%b"))
+        .y_axis(Axis::new().grid(true).label("Travelers"))
+        .layer(
+            AxisMark::y()
+                .label("Travelers per day (thousands, 2020 vs. 2019)")
                 .tick_format(|v: &Value| format_number(",", v.as_number().unwrap_or(0.) / 1000.)),
         )
-        .mark(rule_y([0.]))
-        .mark(
-            // `tip: {format: {x: "%B %-d"}}` has no port.
-            difference_y(data::tsa()).x("Date").y1("2019").y2("2020").tip(true).tip_format("x", "%B %-d"),
+        .layer(Rule::y(0.))
+        .layer(
+            Difference::vertical_cols(data::tsa(), "Date", "2019", "2020")
+                .tip(Tip::auto())
+                .tip_format("x", "%B %-d"),
         )
 }
 
@@ -75,7 +71,9 @@ fn e04() -> Plot {
     // port.
     let mut days: std::collections::BTreeMap<Value, (Value, Value)> = Default::default();
     for d in temperature().rows() {
-        let entry = days.entry(d.value("date")).or_insert((Value::Null, Value::Null));
+        let entry = days
+            .entry(d.value("date"))
+            .or_insert((Value::Null, Value::Null));
         match d.text("station").as_ref().map(|s| s.as_ref()) {
             Some("SJ") if entry.0.is_null() => entry.0 = d.value("tmin"),
             Some("SF") if entry.1.is_null() => entry.1 = d.value("tmin"),
@@ -85,7 +83,7 @@ fn e04() -> Plot {
     let grouped: Dataset = days
         .into_iter()
         .map(|(date, (sj, sf))| {
-            Table::empty()
+            Row::empty()
                 .with("date", date)
                 .with("SJ", sj)
                 .with("SF", sf)
@@ -95,17 +93,16 @@ fn e04() -> Plot {
         nsh_plot::transform::window(data, field, 14, WindowReducer::Mean, Anchor::Middle)
     };
     let smoothed = smooth(&smooth(&grouped, "SJ"), "SF");
-    Plot::plot()
-        .x(|x| x.tick_format("%b"))
-        .y(|y| y.grid(true).label("tmin"))
-        .mark(rule_y([32.]))
-        .mark(difference_y(smoothed).x("date").y1("SJ").y2("SF").tip(true))
+    Plot::new()
+        .x_axis(Axis::new().tick_format("%b"))
+        .y_axis(Axis::new().grid(true).label("tmin"))
+        .layer(Rule::y(32.))
+        .layer(Difference::vertical_cols(smoothed, "date", "SJ", "SF").tip(Tip::auto()))
 }
 
 fn e05() -> Plot {
     // Plot.shiftX("+1 year", {x: "Date", y: "Close"}) yields x1 = Date + 1
-    // year and x2 = Date, and promotes the x domain [first + 1 year, last];
-    // the accessor and the domain spell those out.
+    // year and x2 = Date, and promotes the x domain [first + 1 year, last].
     let aapl = data::aapl();
     let year_later = |value: &Value| match value {
         Value::Date(date) => date
@@ -121,11 +118,9 @@ fn e05() -> Plot {
         .into_iter()
         .chain(last)
         .collect();
-    difference_y(aapl)
-        .x1(move |d: &Table| year_later(&d.value("Date")))
-        .x2("Date")
-        .y("Close")
-        .plot()
-        .x(|x| x.domain(domain))
-        .y(|y| y.grid(true))
+    Difference::vertical_single_cols(aapl, "Date", "Close")
+        .transform(Shift::x(ShiftInterval::Years(1)))
+        .into_plot()
+        .x_axis(Axis::new().domain(domain))
+        .y_axis(Axis::new().grid(true))
 }

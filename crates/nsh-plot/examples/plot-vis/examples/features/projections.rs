@@ -1,7 +1,6 @@
 //! Projections: `features/projections.md`.
 
 use crate::prelude::*;
-use nsh_plot::GeoProjection;
 use nsh_plot::geo;
 
 pub fn examples() -> Vec<Example> {
@@ -45,51 +44,49 @@ fn geo_circle(center: [f64; 2], radius: f64) -> Geometry {
 }
 
 fn e01() -> Plot {
-    Plot::plot()
+    Plot::new()
         .projection(projection("orthographic").rotate([-LONGITUDE, -30., 0.]))
-        .r(|r| r.transform(|d| 10f64.powf(d))) // convert Richter to amplitude
-        .mark(geo(data::land()).fill("currentColor").fill_opacity(0.2))
-        .mark(geo(geo::sphere()))
-        .mark(
-            dot(data::earthquakes())
-                .x("lon")
-                .y("lat")
-                .r("mag")
-                .stroke("red")
-                .fill("red")
+        .radius_scale(NumericScale::new().transform(|d| 10f64.powf(d))) // convert Richter to amplitude
+        .layer(Geo::shape(data::land()).fill(Color::Current).fill_opacity(0.2))
+        .layer(Geo::sphere())
+        .layer(
+            Scatter::cols(data::earthquakes(), "lon", "lat")
+                .radius_col("mag")
+                .stroke(Color::red())
+                .fill(Color::red())
                 .fill_opacity(0.2),
         )
 }
 
 /// The page's projection menu starts at `equirectangular`.
 fn e02() -> Plot {
-    Plot::plot()
+    Plot::new()
         .projection("equirectangular")
-        .mark(geo(geo::graticule()).stroke_opacity(0.1))
-        .mark(geo(data::land()).fill("currentColor"))
-        .mark(geo(geo::sphere()))
+        .layer(Geo::graticule().stroke_opacity(0.1))
+        .layer(Geo::shape(data::land()).fill(Color::Current))
+        .layer(Geo::sphere())
 }
 
 fn e03() -> Plot {
-    Plot::plot()
+    Plot::new()
         .projection("albers-usa")
-        .mark(geo(data::nation()))
-        .mark(geo(data::statemesh()).stroke_opacity(0.2))
+        .layer(Geo::shape(data::nation()))
+        .layer(Geo::shape(data::statemesh()).stroke_opacity(0.2))
 }
 
 fn e04() -> Plot {
     let circle = geo_circle([9., 34.], RADIUS);
-    Plot::plot()
+    Plot::new()
         .projection(
             projection("azimuthal-equidistant")
                 .rotate([-9., -34., 0.])
                 .domain(circle.clone())
                 .inset(10.),
         )
-        .mark(geo(geo::graticule()).stroke_opacity(0.1))
-        .mark(geo(data::land()).fill("currentColor").fill_opacity(0.3))
-        .mark(geo(circle).stroke("red").stroke_width(2.))
-        .mark(frame())
+        .layer(Geo::graticule().stroke_opacity(0.1))
+        .layer(Geo::shape(data::land()).fill(Color::Current).fill_opacity(0.3))
+        .layer(Geo::shape(circle).stroke(Color::red()).stroke_width(2.))
+        .layer(Frame::new())
 }
 
 /// Gap: a custom projection function is not supported. The docs'
@@ -103,7 +100,7 @@ fn e05() -> Plot {
     let edge = Geometry::Polygon(vec![
         (0..=72).map(|i| [-180. + 5. * f64::from(i), lat]).collect(),
     ]);
-    Plot::plot()
+    Plot::new()
         .width(688.)
         .height(688.)
         .projection(
@@ -112,9 +109,9 @@ fn e05() -> Plot {
                 .domain(edge)
                 .clip_angle(40.),
         )
-        .mark(geo(geo::graticule()).stroke_opacity(0.1))
-        .mark(geo(data::land()).fill("currentColor"))
-        .mark(frame())
+        .layer(Geo::graticule().stroke_opacity(0.1))
+        .layer(Geo::shape(data::land()).fill(Color::Current))
+        .layer(Frame::new())
 }
 
 /// Gap: the plot-level `identity` (and `reflect-y`) projection ignores the
@@ -144,38 +141,37 @@ fn e06() -> Plot {
         north: y0,
         south: y1,
     });
-    geo(Dataset::length(1))
+    Geo::new(Dataset::length(1))
         .geojson(&text)
         .projection(view)
-        .fill("none")
-        .stroke("currentColor")
-        .plot()
+        .fill(Color::none())
+        .stroke(Color::Current)
+        .into_plot()
         .no_axes()
         .height((640. * (y1 - y0) / (x1 - x0)) as f32)
 }
 
 fn e07() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_left(0.)
         .margin_right(0.)
         .projection("albers")
-        .fx_scale(|fx| {
-            fx.interval("10 years")
+        .fx_axis(
+            FacetAxis::new()
+                .interval("10 years")
                 .tick_format(|v: &Value| {
                     v.as_date()
                         .map(|d| format!("{}’s", d.year()))
                         .unwrap_or_default()
                 })
-                .no_label()
-        })
-        .mark(geo(data::statemesh()).stroke_opacity(0.1))
-        .mark(geo(data::nation()))
-        .mark(
-            dot(data::walmarts())
-                .fx("date")
-                .x("longitude")
-                .y("latitude")
-                .r(1.)
-                .fill("currentColor"),
+                .no_label(),
+        )
+        .layer(Geo::shape(data::statemesh()).stroke_opacity(0.1))
+        .layer(Geo::shape(data::nation()))
+        .layer(
+            Scatter::cols(data::walmarts(), "longitude", "latitude")
+                .facet_x_col("date")
+                .radius(1.)
+                .fill(Color::Current),
         )
 }

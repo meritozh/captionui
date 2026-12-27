@@ -34,29 +34,27 @@ pub fn examples() -> Vec<Example> {
 
 fn e01() -> Plot {
     let simpsons = data::simpsons();
-    Plot::plot()
+    Plot::new()
         .padding(0.)
         .grid(true)
-        .x(|x| x.axis(AxisAnchor::Top).label("Season"))
-        .y(|y| y.label("Episode"))
-        .color(|c| c.type_name("linear").scheme("PiYG"))
-        .mark(
-            cell(simpsons.clone())
-                .x("season")
-                .y("number_in_season")
-                .fill("imdb_rating")
+        .x_axis(Axis::new().anchor(AxisAnchor::Top).label("Season"))
+        .y_axis(Axis::new().label("Episode"))
+        .color_scale(ColorScale::linear().scheme(Scheme::PiYG))
+        .layer(
+            Cell::cols(simpsons.clone(), "season", "number_in_season")
+                .fill_col("imdb_rating")
                 .inset(0.5),
         )
-        .mark(
-            text(simpsons)
-                .x("season")
-                .y("number_in_season")
-                .text(|d: &Table| match d.number("imdb_rating") {
+        .layer(
+            Text::from_data(simpsons)
+                .x_col("season")
+                .y_col("number_in_season")
+                .text_by(|d| match d.number("imdb_rating") {
                     Some(rating) => Value::text(format!("{rating:.1}")),
                     None => Value::Null,
                 })
-                .fill("black")
-                .tip_title("title"),
+                .fill(Color::BLACK)
+                .tip_title_col("title"),
         )
 }
 
@@ -82,7 +80,7 @@ fn e02() -> Plot {
         .collect();
     // `d3.utcWeek.count(d3.utcYear(d.Date), d.Date)`: Sunday-based weeks
     // since the first of the year.
-    let week = |d: &Table| {
+    let week = |d: &Row| {
         let Some(date) = d.date("Date") else {
             return f64::NAN;
         };
@@ -91,38 +89,37 @@ fn e02() -> Plot {
         let offset = jan1.weekday().num_days_from_sunday() as i64;
         ((date - jan1).num_days() + offset).div_euclid(7) as f64
     };
-    Plot::plot()
+    Plot::new()
         .padding(0.)
-        .x(|x| x.no_axis())
-        .y(|y| {
+        .x_axis(Axis::new().hidden())
+        .y_axis(
             // `Plot.formatWeekday("en", "narrow")`
-            y.tick_format(|v: &Value| {
-                let day = v.as_number().unwrap_or(f64::NAN);
-                ["S", "M", "T", "W", "T", "F", "S"]
-                    .get(day as usize)
-                    .map(|s| s.to_string())
-                    .unwrap_or_default()
+            Axis::new()
+                .tick_format(|v: &Value| {
+                    let day = v.as_number().unwrap_or(f64::NAN);
+                    ["S", "M", "T", "W", "T", "F", "S"]
+                        .get(day as usize)
+                        .map(|s| s.to_string())
+                        .unwrap_or_default()
+                })
+                .tick_size(0.),
+        )
+        .fy_axis(FacetAxis::new().tick_format(""))
+        .color_scale(ColorScale::sequential(Scheme::PiYG))
+        .layer(
+            Cell::new(dji, week, |d| {
+                d.date("Date")
+                    .map(|date| date.weekday().num_days_from_sunday() as f64)
+                    .unwrap_or(f64::NAN)
             })
-            .tick_size(0.)
-        })
-        .fy_scale(|fy| fy.tick_format(""))
-        .color(|c| c.scheme("PiYG"))
-        .mark(
-            cell(dji)
-                .x(Channel::number(week))
-                .y(Channel::number(|d| {
-                    d.date("Date")
-                        .map(|date| date.weekday().num_days_from_sunday() as f64)
-                        .unwrap_or(f64::NAN)
-                }))
-                .fy(Channel::number(|d| {
-                    d.date("Date")
-                        .map(|date| date.year() as f64)
-                        .unwrap_or(f64::NAN)
-                }))
-                .fill("change")
-                .tip_title("title")
-                .inset(0.5),
+            .facet_y(|d| {
+                d.date("Date")
+                    .map(|date| date.year() as f64)
+                    .unwrap_or(f64::NAN)
+            })
+            .fill_col("change")
+            .tip_title_col("title")
+            .inset(0.5),
         )
 }
 
@@ -142,19 +139,19 @@ fn e03() -> Plot {
     let grouped: Dataset = max
         .into_iter()
         .map(|((day, month), temp)| {
-            Table::empty()
+            Row::empty()
                 .with("day", Value::Number(day as f64))
                 .with("month", Value::Number(month as f64))
                 .with("temp_max", Value::Number(temp))
         })
         .collect();
-    Plot::plot()
+    Plot::new()
         .padding(0.)
         // The docs' channels are functions, which carry no label.
         .no_labels()
-        .y(|y| {
+        .y_axis(
             // `Plot.formatMonth("en", "short")`
-            y.tick_format(|v: &Value| {
+            Axis::new().tick_format(|v: &Value| {
                 let month = v.as_number().unwrap_or(f64::NAN);
                 [
                     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov",
@@ -163,13 +160,11 @@ fn e03() -> Plot {
                 .get(month as usize)
                 .map(|s| s.to_string())
                 .unwrap_or_default()
-            })
-        })
-        .mark(
-            cell(grouped)
-                .x("day")
-                .y("month")
-                .fill("temp_max")
+            }),
+        )
+        .layer(
+            Cell::cols(grouped, "day", "month")
+                .fill_col("temp_max")
                 .inset(0.5),
         )
 }
@@ -184,9 +179,10 @@ fn e04() -> Plot {
         .map(|d| (d.num("id"), d.num("season")))
         .collect();
     let ticks: Vec<f64> = firsts.iter().map(|(id, _)| *id).collect();
-    Plot::plot()
-        .x(|x| {
-            x.tick_values(ticks)
+    Plot::new()
+        .x_axis(
+            Axis::new()
+                .tick_values(ticks)
                 .tick_format(move |v: &Value| {
                     let id = v.as_number().unwrap_or(f64::NAN);
                     firsts
@@ -197,15 +193,18 @@ fn e04() -> Plot {
                 })
                 .label("Season")
                 .label_anchor(LabelAnchor::End)
-                .label_arrow(true)
-        })
-        .color(|c| c.type_name("linear").scheme("PiYG"))
-        .mark(cell(simpsons).x("id").fill("imdb_rating"))
+                .label_arrow(true),
+        )
+        .color_scale(ColorScale::linear().scheme(Scheme::PiYG))
+        .layer(Cell::from_data(simpsons).x_col("id").fill_col("imdb_rating"))
 }
 
 /// `Plot.cell(alphabet, {x: "letter", fill: "frequency"}).plot()`
 fn e05() -> Plot {
-    cell(data::alphabet()).x("letter").fill("frequency").plot()
+    Cell::from_data(data::alphabet())
+        .x_col("letter")
+        .fill_col("frequency")
+        .into_plot()
 }
 
 fn e06() -> Plot {
@@ -220,13 +219,14 @@ fn e06() -> Plot {
     let ticks: Vec<f64> = (((lo / 20.).ceil() as i64)..=((hi / 20.).floor() as i64))
         .map(|i| i as f64 * 20.)
         .collect();
-    Plot::plot()
-        .x(|x| {
-            x.tick_values(ticks)
+    Plot::new()
+        .x_axis(
+            Axis::new()
+                .tick_values(ticks)
                 .tick_format("d")
                 .interval(1.)
-                .no_label()
-        })
-        .color(|c| c.scheme("BuRd"))
-        .mark(cell(hadcrut).x("year").fill("anomaly"))
+                .no_label(),
+        )
+        .color_scale(ColorScale::sequential(Scheme::BuRd))
+        .layer(Cell::from_data(hadcrut).x_col("year").fill_col("anomaly"))
 }

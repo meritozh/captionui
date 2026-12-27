@@ -36,16 +36,16 @@ fn format_month(v: &Value) -> String {
 
 /// `Plot.textX(d3.range(7)).plot({x: {tickFormat: Plot.formatWeekday()}})`
 fn e01() -> Plot {
-    text_x(range(7))
-        .text(Channel::identity())
-        .plot()
-        .x(|x| x.tick_format(format_weekday))
+    Text::x_data(range(7))
+        .text_identity()
+        .into_plot()
+        .x_axis(Axis::new().tick_format(format_weekday))
 }
 
 /// `Plot.textX(d3.range(12)).plot({x: {tickFormat: Plot.formatMonth(), ticks: 12}})`
 fn e02() -> Plot {
-    text_x(range(12))
-        .text(Channel::identity())
-        .plot()
-        .x(|x| x.tick_format(format_month).ticks(12))
+    Text::x_data(range(12))
+        .text_identity()
+        .into_plot()
+        .x_axis(Axis::new().tick_format(format_month).ticks(12))
 }

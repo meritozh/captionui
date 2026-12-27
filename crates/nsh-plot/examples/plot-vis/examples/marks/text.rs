@@ -24,19 +24,19 @@ pub fn examples() -> Vec<Example> {
 }
 
 fn e01() -> Plot {
-    Plot::plot()
+    Plot::new()
         .no_labels()
-        .y(|y| y.grid(true).label("Frequency (%)").percent(true))
-        .mark(bar_y(data::alphabet()).x("letter").y("frequency"))
-        .mark(
-            text(data::alphabet())
-                .x("letter")
-                .y("frequency")
-                .text(|d: &Table| Value::text(format!("{:.1}", d.num("frequency") * 100.)))
+        .y_axis(Axis::new().grid(true).label("Frequency (%)").percent(true))
+        .layer(Bar::vertical_cols(data::alphabet(), "letter", "frequency"))
+        .layer(
+            Text::from_data(data::alphabet())
+                .x_col("letter")
+                .y_col("frequency")
+                .text_by(|d| format!("{:.1}", d.num("frequency") * 100.))
                 .dy(-6.)
                 .line_anchor(LineAnchor::Bottom),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
 
 fn e02() -> Plot {
@@ -46,129 +46,124 @@ fn e02() -> Plot {
         .filter(|d| d.num("year") as i64 % 5 == 0)
         .cloned()
         .collect();
-    Plot::plot()
+    Plot::new()
         .inset(10.)
         .grid(true)
-        .x(|x| x.label("Miles driven (per person-year)"))
-        .y(|y| y.label("Cost of gasoline ($ per gallon)"))
-        .mark(
-            line(data::driving())
-                .x("miles")
-                .y("gas")
+        .x_axis(Axis::new().label("Miles driven (per person-year)"))
+        .y_axis(Axis::new().label("Cost of gasoline ($ per gallon)"))
+        .layer(
+            Line::cols(data::driving(), "miles", "gas")
                 .curve(Curve::CatmullRom)
-                .marker("true"),
+                .marker(Marker::CircleFill),
         )
-        .mark(
-            text(every_five)
-                .x("miles")
-                .y("gas")
-                .text(|d: &Table| Value::text(format!("{}", d.num("year"))))
+        .layer(
+            Text::from_data(every_five)
+                .x_col("miles")
+                .y_col("gas")
+                .text_by(|d| format!("{}", d.num("year")))
                 .dy(-6.)
                 .line_anchor(LineAnchor::Bottom),
         )
 }
 
 fn e03() -> Plot {
-    Plot::plot()
-        .y(|y| {
-            y.grid(true)
+    Plot::new()
+        .y_axis(
+            Axis::new()
+                .grid(true)
                 .label("Travelers per day (millions)")
-                .transform(|d| d / 1e6)
-        })
-        .mark(rule_y([0.]))
-        .mark(
-            line(data::travelers())
-                .x("date")
-                .y("previous")
-                .stroke_opacity(0.5),
+                .transform(|d| d / 1e6),
         )
-        .mark(line(data::travelers()).x("date").y("current"))
-        .mark(
-            text(data::travelers())
-                .x("date")
-                .y("previous")
-                .text(Value::text("2019"))
+        .layer(Rule::y(0.))
+        .layer(Line::cols(data::travelers(), "date", "previous").stroke_opacity(0.5))
+        .layer(Line::cols(data::travelers(), "date", "current"))
+        .layer(
+            Text::from_data(data::travelers())
+                .x_col("date")
+                .y_col("previous")
+                .text_const("2019")
                 .fill_opacity(0.5)
                 .line_anchor(LineAnchor::Bottom)
                 .dy(-6.)
-                .select(Selector::First, None::<&str>),
+                .transform(Select::first()),
         )
-        .mark(
-            text(data::travelers())
-                .x("date")
-                .y("current")
-                .text(Value::text("2020"))
+        .layer(
+            Text::from_data(data::travelers())
+                .x_col("date")
+                .y_col("current")
+                .text_const("2020")
                 .line_anchor(LineAnchor::Top)
                 .dy(6.)
-                .select(Selector::First, None::<&str>),
+                .transform(Select::first()),
         )
 }
 
 /// `width: 240` has no counterpart: the timetable spans the full width.
 fn e04() -> Plot {
-    Plot::plot()
+    Plot::new()
         .width(240.)
         .no_axes()
-        .x(|x| x.type_name("point"))
-        .y(|y| y.type_name("point").domain((4..25).map(|h| h as f64)))
-        .color(|c| {
-            c.domain(["N", "L", "B"])
-                .colors(["currentColor", "peru", "brown"])
-                .legend(true)
-        })
-        .mark(
-            text(Dataset::tuples([[0.5, 4.]]))
-                .text(Value::text("Northbound"))
-                .text_anchor(TextAnchor::Start)
+        .x_axis(Axis::point())
+        .y_axis(Axis::point().domain_iter((4..25).map(|h| h as f64)))
+        .color_scale(
+            ColorScale::new()
+                .domain(["N", "L", "B"])
+                .colors([Color::Current, Color::hex(0xcd853f), Color::brown()])
+                .legend(true),
+        )
+        .layer(
+            Text::from_data(Dataset::tuples([[0.5, 4.]]))
+                .text_const("Northbound")
+                .anchor(TextAnchor::Start)
                 .dx(16.),
         )
-        .mark(
-            text(Dataset::tuples([[-0.5, 4.]]))
-                .text(Value::text("Southbound"))
-                .text_anchor(TextAnchor::End)
+        .layer(
+            Text::from_data(Dataset::tuples([[-0.5, 4.]]))
+                .text_const("Southbound")
+                .anchor(TextAnchor::End)
                 .dx(-16.),
         )
-        .mark(
-            text(Dataset::values_of((5..25).map(|h| h as f64)))
-                .x(Value::Number(0.))
-                .y(Channel::identity())
-                .text(|d: &Table| {
-                    let y = d.num(nsh_plot::table::VALUE) as i64;
-                    let hour = if y % 12 == 0 { 12 } else { y % 12 };
-                    Value::text(format!("{hour}{}", if y % 24 >= 12 { "p" } else { "a" }))
-                }),
-        )
-        .mark(
-            text(data::caltrain())
-                .x(Channel::number(|d| {
+        .layer(Text::new(
+            (5..25).collect::<Vec<i64>>(),
+            |_| 0.,
+            |&y| y as f64,
+            |&y| {
+                let hour = if y % 12 == 0 { 12 } else { y % 12 };
+                format!("{hour}{}", if y % 24 >= 12 { "p" } else { "a" })
+            },
+        ))
+        .layer(
+            Text::from_data(data::caltrain())
+                .x_by(|d| {
                     if d.text("orientation").is_some_and(|o| o.as_ref() == "N") {
                         1.
                     } else {
                         -1.
                     }
-                }))
-                .y("hours")
-                .fill("type")
-                .text("minutes")
-                .stack_x2(),
+                })
+                .y_col("hours")
+                .fill_col("type")
+                .text_col("minutes")
+                .transform(Stack::x().anchor(StackAnchor::End)),
         )
-        .mark(rule_x([-0.5, 0.5]))
+        .layer(Rule::x_values([-0.5, 0.5]))
 }
 
 fn e05() -> Plot {
-    Plot::plot()
+    Plot::new()
         .aspect_ratio(1.)
         .inset(10.)
         .grid(true)
-        .mark(text(Dataset::tuples((0..151).map(|i| {
+        .layer(Text::from_data(Dataset::tuples((0..151).map(|i| {
             let i = i as f64;
             [i.sqrt() * (i / 10.).sin(), i.sqrt() * (i / 10.).cos()]
         }))))
 }
 
 fn e06() -> Plot {
-    Plot::plot().height(200.).mark(frame()).mark(
-        text(Dataset::values_of([r#"This Is Just To Say
+    Plot::new().height(200.).layer(Frame::new()).layer(
+        Text::annotation(
+            r#"This Is Just To Say
 William Carlos Williams, 1934
 
 I have eaten
@@ -184,8 +179,8 @@ for breakfast
 Forgive me
 they were delicious
 so sweet
-and so cold"#]))
-        .text(Channel::identity())
+and so cold"#,
+        )
         .frame_anchor(FrameAnchor::Middle),
     )
 }
@@ -197,26 +192,20 @@ const MOBY_DICK: [&str; 3] = [
 ];
 
 fn e07() -> Plot {
-    // Each paragraph with its number, `(d, i) => 1 + i`.
-    let paragraphs = Dataset::new(MOBY_DICK.iter().enumerate().map(|(i, p)| {
-        Table::empty()
-            .with(nsh_plot::table::VALUE, *p)
-            .with("i", i as f64)
-    }));
-    Plot::plot()
+    Plot::new()
         .height(320.)
-        .x(|x| {
-            x.type_name("point")
+        .x_axis(
+            Axis::point()
                 .align(0.)
-                .axis(AxisAnchor::Top)
-                .tick_size(0.)
-        })
-        .mark(
-            text(paragraphs)
-                .x(Channel::number(|d| 1. + d.num("i"))) // paragraph number
-                .text(Channel::identity())
+                .anchor(AxisAnchor::Top)
+                .tick_size(0.),
+        )
+        .layer(
+            Text::from_data(MOBY_DICK.iter().enumerate().collect::<Vec<_>>())
+                .x_by(|&(i, _)| (1 + i) as f64) // paragraph number
+                .text_by(|&(_, p)| *p)
                 .line_width(20.)
                 .frame_anchor(FrameAnchor::Top)
-                .text_anchor(TextAnchor::Start),
+                .anchor(TextAnchor::Start),
         )
 }

@@ -35,132 +35,107 @@ fn sexed_penguins() -> Dataset {
 }
 
 fn e01() -> Plot {
-    Plot::plot()
+    Plot::new()
         .inset(10.)
-        .mark(
-            density(data::faithful())
-                .x("waiting")
-                .y("eruptions")
-                .stroke("blue")
+        .layer(
+            Density::xy_cols(data::faithful(), "waiting", "eruptions")
+                .stroke(Color::blue())
                 .stroke_width(0.25),
         )
-        .mark(
-            density(data::faithful())
-                .x("waiting")
-                .y("eruptions")
-                .stroke("blue")
+        .layer(
+            Density::xy_cols(data::faithful(), "waiting", "eruptions")
+                .stroke(Color::blue())
                 .thresholds(4),
         )
-        .mark(
-            dot(data::faithful())
-                .x("waiting")
-                .y("eruptions")
-                .fill("currentColor")
-                .r(1.5),
+        .layer(
+            Scatter::cols(data::faithful(), "waiting", "eruptions")
+                .fill(Color::Current)
+                .radius(1.5),
         )
 }
 
 fn e02() -> Plot {
-    Plot::plot()
+    Plot::new()
         .inset(20.)
-        .mark(
-            density(data::faithful())
-                .x("waiting")
-                .y("eruptions")
-                .bandwidth(BANDWIDTH),
+        .layer(
+            Density::xy_cols(data::faithful(), "waiting", "eruptions").bandwidth(BANDWIDTH),
         )
-        .mark(dot(data::faithful()).x("waiting").y("eruptions"))
+        .layer(Scatter::cols(data::faithful(), "waiting", "eruptions"))
 }
 
 fn e03() -> Plot {
-    Plot::plot()
+    Plot::new()
         .inset(20.)
-        .mark(
-            density(data::faithful())
-                .x("waiting")
-                .y("eruptions")
-                .thresholds(THRESHOLDS),
+        .layer(
+            Density::xy_cols(data::faithful(), "waiting", "eruptions").thresholds(THRESHOLDS),
         )
-        .mark(dot(data::faithful()).x("waiting").y("eruptions"))
+        .layer(Scatter::cols(data::faithful(), "waiting", "eruptions"))
 }
 
 fn e04() -> Plot {
-    Plot::plot()
+    Plot::new()
         .height(100.)
         .inset(10.)
-        .mark(
-            density(data::faithful())
-                .x("waiting")
-                .stroke("blue")
+        .layer(
+            Density::contour_x_col(data::faithful(), "waiting")
+                .stroke(Color::blue())
                 .stroke_width(0.25)
                 .bandwidth(10.),
         )
-        .mark(
-            density(data::faithful())
-                .x("waiting")
-                .stroke("blue")
+        .layer(
+            Density::contour_x_col(data::faithful(), "waiting")
+                .stroke(Color::blue())
                 .thresholds(4)
                 .bandwidth(10.),
         )
-        .mark(
-            dot(data::faithful())
-                .x("waiting")
-                .fill("currentColor")
-                .r(1.5),
+        .layer(
+            Scatter::from_data(data::faithful())
+                .x_set_col("waiting")
+                .fill(Color::Current)
+                .radius(1.5),
         )
 }
 
 fn e05() -> Plot {
-    Plot::plot()
-        .projection("albers")
-        .color(|c| c.scheme("YlGnBu"))
-        .mark(
-            density(data::walmarts())
-                .x("longitude")
-                .y("latitude")
+    Plot::new()
+        .projection(GeoProjection::albers())
+        .color_scale(ColorScale::sequential(Scheme::YlGnBu))
+        .layer(
+            Density::xy_cols(data::walmarts(), "longitude", "latitude")
                 .bandwidth(10.)
-                .fill("density"),
+                .fill_col("density"),
         )
-        .mark(geo(data::statemesh()).stroke_opacity(0.3))
-        .mark(geo(data::nation()))
-        .mark(
-            dot(data::walmarts())
-                .x("longitude")
-                .y("latitude")
-                .r(1.)
-                .fill("currentColor"),
+        .layer(Geo::shape(data::statemesh()).stroke_opacity(0.3))
+        .layer(Geo::shape(data::nation()))
+        .layer(
+            Scatter::cols(data::walmarts(), "longitude", "latitude")
+                .radius(1.)
+                .fill(Color::Current),
         )
 }
 
 fn e06() -> Plot {
-    Plot::plot()
+    Plot::new()
         .inset(10.)
         .grid(true)
-        .x(|x| x.type_name("log"))
-        .y(|y| y.type_name("log"))
-        .mark(
-            density(data::diamonds())
-                .x("carat")
-                .y("price")
-                .stroke("density"),
-        )
+        .x_axis(Axis::log())
+        .y_axis(Axis::log())
+        .layer(Density::xy_cols(data::diamonds(), "carat", "price").stroke_col("density"))
 }
 
 fn e07() -> Plot {
-    Plot::plot()
-        .mark(
-            density(data::penguins())
-                .fx("island")
-                .x("flipper_length_mm")
-                .y("culmen_length_mm")
-                .stroke("density")
+    Plot::new()
+        .layer(
+            Density::xy_cols(data::penguins(), "flipper_length_mm", "culmen_length_mm")
+                .facet_x_col("island")
+                .stroke_col("density")
                 .clip(true),
         )
-        .mark(frame())
+        .layer(Frame::new())
 }
 
 /// `(d) => d.sex === "FEMALE" ? 1 - skew : 1 + skew`.
-fn skewed(d: &Table) -> f64 {
+fn skewed(d: &Row) -> f64 {
     if d.value("sex").label() == "FEMALE" {
         1. - SKEW
     } else {
@@ -171,37 +146,33 @@ fn skewed(d: &Table) -> f64 {
 fn e08() -> Plot {
     // Gap: `strokeOpacity` takes only a constant, not the docs' channel; at
     // the slider's initial skew of 0 the channel is 1 for every row, as here.
-    Plot::plot()
+    Plot::new()
         .inset(10.)
-        .color(|c| c.legend(true))
-        .mark(
-            density(sexed_penguins())
+        .color_scale(ColorScale::new().legend(true))
+        .layer(
+            Density::xy_cols(sexed_penguins(), "flipper_length_mm", "culmen_length_mm")
                 .weight(skewed)
-                .x("flipper_length_mm")
-                .y("culmen_length_mm")
                 .stroke_opacity(0.5)
                 .clip(true),
         )
-        .mark(
-            dot(sexed_penguins())
-                .x("flipper_length_mm")
-                .y("culmen_length_mm")
-                .stroke("sex")
+        .layer(
+            Scatter::cols(sexed_penguins(), "flipper_length_mm", "culmen_length_mm")
+                .stroke_col("sex")
                 .stroke_opacity((1. + SKEW) as f32),
         )
-        .mark(frame())
+        .layer(Frame::new())
 }
 
 fn e09() -> Plot {
     let species = ["Adelie", "Chinstrap", "Gentoo"];
-    let plot = Plot::plot().inset(10.).color(|c| c.legend(true));
+    let plot = Plot::new()
+        .inset(10.)
+        .color_scale(ColorScale::new().legend(true));
     species
         .into_iter()
         .fold(plot, |plot, s| {
-            plot.mark(
-                density(data::penguins())
-                    .x("flipper_length_mm")
-                    .y("culmen_length_mm")
+            plot.layer(
+                Density::xy_cols(data::penguins(), "flipper_length_mm", "culmen_length_mm")
                     .weight(move |d| {
                         if d.value("species").label() == s {
                             1.
@@ -209,16 +180,14 @@ fn e09() -> Plot {
                             -1.
                         }
                     })
-                    .fill(ColorChannel::value(move |_| Value::text(s)))
+                    .fill_by(move |_| s)
                     .fill_opacity(0.2)
                     .threshold_values([0.05]),
             )
         })
-        .mark(
-            dot(data::penguins())
-                .x("flipper_length_mm")
-                .y("culmen_length_mm")
-                .stroke("species"),
+        .layer(
+            Scatter::cols(data::penguins(), "flipper_length_mm", "culmen_length_mm")
+                .stroke_col("species"),
         )
-        .mark(frame())
+        .layer(Frame::new())
 }

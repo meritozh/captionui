@@ -1,7 +1,6 @@
 //! Group transform: `transforms/group.md`.
 
 use crate::prelude::*;
-use nsh_plot::ScaleOptions;
 
 pub fn examples() -> Vec<Example> {
     vec![
@@ -38,100 +37,91 @@ pub fn examples() -> Vec<Example> {
 }
 
 /// The x axis every sport chart shares: `{label: null, tickRotate: 90}`.
-fn sport_axis(x: ScaleOptions) -> ScaleOptions {
-    x.no_label().tick_rotate(90.)
+fn sport_axis() -> Axis {
+    Axis::new().no_label().tick_rotate(90.)
 }
 
 /// `Plot.barY(olympians, Plot.groupX({y: "count"}, {x: "sport"}))`
 fn e01() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_bottom(100.)
-        .x(sport_axis)
-        .y(|y| y.grid(true))
-        .mark(
-            bar_y(data::olympians())
-                .x("sport")
-                .group_x()
-                .group_output("y", GroupReducer::Count),
+        .x_axis(sport_axis())
+        .y_axis(Axis::new().grid(true))
+        .layer(
+            Bar::vertical_x_col(data::olympians(), "sport")
+                .transform(Group::x().y_out(Reduce::Count)),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
 
 /// `Plot.dot(olympians, Plot.groupX({r: "count"}, {x: "sport"}))`
 fn e02() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_bottom(100.)
-        .x(sport_axis)
-        .r(|r| r.range([0., 14.]))
-        .mark(
-            dot(data::olympians())
-                .x("sport")
-                .group_x()
-                .group_output("r", GroupReducer::Count),
+        .x_axis(sport_axis())
+        .radius_scale(NumericScale::new().range(0.0..=14.0))
+        .layer(
+            Scatter::from_data(data::olympians())
+                .x_set_col("sport")
+                .transform(Group::x().r(Reduce::Count)),
         )
 }
 
 /// `Plot.cell(olympians, Plot.groupX({fill: "count"}, {x: "sport"}))`
 fn e03() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_bottom(80.)
-        .x(|x| x.tick_rotate(90.))
-        .color(|c| c.scheme("YlGnBu"))
-        .mark(
-            cell(data::olympians())
-                .x("sport")
-                .group_x()
-                .group_output("fill", GroupReducer::Count),
+        .x_axis(Axis::new().tick_rotate(90.))
+        .color_scale(ColorScale::new().scheme(Scheme::YlGnBu))
+        .layer(
+            Cell::from_data(data::olympians())
+                .x_col("sport")
+                .transform(Group::x().fill(Reduce::Count)),
         )
 }
 
 /// `Plot.cell(olympians, Plot.groupX({fill: "mode"}, {fill: "sex", x: "sport"}))`
 fn e04() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_bottom(80.)
-        .x(|x| x.tick_rotate(90.))
-        .mark(
-            cell(data::olympians())
-                .fill("sex")
-                .x("sport")
-                .group_x()
-                .group_output("fill", GroupReducer::Mode),
+        .x_axis(Axis::new().tick_rotate(90.))
+        .layer(
+            Cell::from_data(data::olympians())
+                .fill_col("sex")
+                .x_col("sport")
+                .transform(Group::x().fill(Reduce::Mode)),
         )
 }
 
 /// `Plot.barY(olympians, Plot.groupX({y: "count"}, {x: "sport", fill: "sex"}))`
 fn e05() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_bottom(100.)
-        .x(sport_axis)
-        .y(|y| y.grid(true))
-        .color(|c| c.legend(true))
-        .mark(
-            bar_y(data::olympians())
-                .x("sport")
-                .fill("sex")
-                .group_x()
-                .group_output("y", GroupReducer::Count),
+        .x_axis(sport_axis())
+        .y_axis(Axis::new().grid(true))
+        .color_scale(ColorScale::new().legend(true))
+        .layer(
+            Bar::vertical_x_col(data::olympians(), "sport")
+                .fill_col("sex")
+                .transform(Group::x().y_out(Reduce::Count)),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
 
 /// `Plot.barY(olympians, Plot.groupX({y2: "count"}, {x: "sport", fill: "sex", mixBlendMode: "multiply"}))`
 fn e06() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_bottom(100.)
-        .x(sport_axis)
-        .y(|y| y.grid(true))
-        .color(|c| c.legend(true))
-        .mark(
-            bar_y(data::olympians())
-                .x("sport")
-                .fill("sex")
-                .group_x()
-                .group_output("y2", GroupReducer::Count)
-                .mix_blend_mode(BlendMode::Multiply),
+        .x_axis(sport_axis())
+        .y_axis(Axis::new().grid(true))
+        .color_scale(ColorScale::new().legend(true))
+        .layer(
+            Bar::vertical_x_col(data::olympians(), "sport")
+                .fill_col("sex")
+                .blend_mode(BlendMode::Multiply)
+                .transform(Group::x().y2_out(Reduce::Count)),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
 
 /// `Plot.barY(olympians, Plot.groupX({y2: "count"}, {x: "sex", fx: "sport", fill: "sex"}))`
@@ -140,21 +130,25 @@ fn e06() -> Plot {
 /// example); since each bar here is its own sex, a stacked `y` count is the
 /// same chart.
 fn e07() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_bottom(100.)
-        .fx_scale(|fx| fx.padding(0.).no_label().tick_rotate(90.).tick_size(6.))
-        .x(|x| x.no_axis().padding_outer(0.2))
-        .y(|y| y.grid(true))
-        .color(|c| c.legend(true))
-        .mark(
-            bar_y(data::olympians())
-                .x("sex")
-                .fx("sport")
-                .fill("sex")
-                .group_x()
-                .group_output("y", GroupReducer::Count),
+        .fx_axis(
+            FacetAxis::new()
+                .padding(0.)
+                .no_label()
+                .tick_rotate(90.)
+                .tick_size(6.),
         )
-        .mark(rule_y([0.]))
+        .x_axis(Axis::new().hidden().padding_outer(0.2))
+        .y_axis(Axis::new().grid(true))
+        .color_scale(ColorScale::new().legend(true))
+        .layer(
+            Bar::vertical_x_col(data::olympians(), "sex")
+                .facet_x_col("sport")
+                .fill_col("sex")
+                .transform(Group::x().y_out(Reduce::Count)),
+        )
+        .layer(Rule::y(0.))
 }
 
 /// `(D) => d3.sum(D, (d) => d === sex)`: how many of a group's values are
@@ -170,79 +164,76 @@ fn math_sign(d: f64) -> f64 {
 
 /// The docs' link chart of each sport's women and men.
 fn e08() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_bottom(100.)
-        .x(sport_axis)
-        .y(|y| y.grid(true).label("Frequency"))
-        .color(|c| {
-            c.type_name("categorical")
+        .x_axis(sport_axis())
+        .y_axis(Axis::new().grid(true).label("Frequency"))
+        .color_scale(
+            ColorScale::typed(ScaleType::Categorical)
                 .domain([-1., 1.])
-                .unknown("#aaa")
-                .transform(math_sign)
-        })
-        .mark(rule_y([0.]))
-        .mark(
-            link(data::olympians())
-                .x("sport")
-                .y1("sex")
-                .y2("sex")
-                .marker_start("dot")
-                .marker_end("arrow")
-                .stroke("sex")
+                .unknown(Color::hex(0xaaaaaa))
+                .transform(math_sign),
+        )
+        .layer(Rule::y(0.))
+        .layer(
+            Link::from_data(data::olympians())
+                .x_col("sport")
+                .y1_col("sex")
+                .y2_col("sex")
+                .marker_start(Marker::Dot)
+                .marker_end(Marker::Arrow)
+                .stroke_col("sex")
                 .stroke_width(2.)
-                .group_x()
-                .group_output(
-                    "y1",
-                    GroupReducer::custom(|values, _| Value::Number(count_of(values, "female"))),
-                )
-                .group_output(
-                    "y2",
-                    GroupReducer::custom(|values, _| Value::Number(count_of(values, "male"))),
-                )
-                .group_output(
-                    "stroke",
-                    GroupReducer::custom(|values, _| {
-                        Value::Number(count_of(values, "male") - count_of(values, "female"))
-                    }),
+                .transform(
+                    Group::x()
+                        .y1_out(Reduce::custom(|values, _| {
+                            Value::Number(count_of(values, "female"))
+                        }))
+                        .y2_out(Reduce::custom(|values, _| {
+                            Value::Number(count_of(values, "male"))
+                        }))
+                        .stroke(Reduce::custom(|values, _| {
+                            Value::Number(count_of(values, "male") - count_of(values, "female"))
+                        })),
                 ),
         )
 }
 
 /// `Plot.barX(olympians, Plot.groupY({x: "count"}, {y: "sport", sort: {y: "x"}}))`
 fn e09() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_left(100.)
-        .x(|x| x.grid(true))
-        .y(|y| y.no_label())
-        .mark(
-            bar_x(data::olympians())
-                .y("sport")
-                .group_y()
-                .group_output("x", GroupReducer::Count)
-                .sort_domain("y", "x", false),
+        .x_axis(Axis::new().grid(true))
+        .y_axis(Axis::new().no_label())
+        .layer(
+            Bar::horizontal_y_col(data::olympians(), "sport")
+                .transform(Group::y().x_out(Reduce::Count))
+                .sort_domain(SortDomain::y().by_x().asc()),
         )
-        .mark(rule_x([0.]))
+        .layer(Rule::x(0.))
 }
 
 /// `Plot.cell(olympians, Plot.group({fill: "median"}, {fill: "weight", x: "sport", y: "sex"}))`
 fn e10() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_bottom(80.)
-        .x(sport_axis)
-        .y(|y| y.no_label())
-        .color(|c| c.label("Median weight (kg)").legend(true).scheme("YlGnBu"))
-        .mark(
-            cell(data::olympians())
-                .fill("weight")
-                .x("sport")
-                .y("sex")
-                .group_xy()
-                .group_output("fill", GroupReducer::Median),
+        .x_axis(sport_axis())
+        .y_axis(Axis::new().no_label())
+        .color_scale(
+            ColorScale::new()
+                .label("Median weight (kg)")
+                .legend(true)
+                .scheme(Scheme::YlGnBu),
+        )
+        .layer(
+            Cell::cols(data::olympians(), "sport", "sex")
+                .fill_col("weight")
+                .transform(Group::xy().fill(Reduce::Median)),
         )
 }
 
 /// The gold-medal axis the docs' last charts share.
-fn gold_axis(y: ScaleOptions) -> ScaleOptions {
+fn gold_axis(y: Axis) -> Axis {
     y.label("gold")
         .label_anchor(LabelAnchor::End) // Plot's "top"
         .label_arrow(true)
@@ -251,50 +242,41 @@ fn gold_axis(y: ScaleOptions) -> ScaleOptions {
 
 /// `Plot.cell(olympians, Plot.group({fill: "count"}, {x: "sport", y: "gold"}))`
 fn e11() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_bottom(100.)
-        .x(sport_axis)
-        .y(gold_axis)
-        .color(|c| c.type_name("sqrt").scheme("YlGnBu"))
-        .mark(
-            cell(data::olympians())
-                .x("sport")
-                .y("gold")
-                .group_xy()
-                .group_output("fill", GroupReducer::Count),
+        .x_axis(sport_axis())
+        .y_axis(gold_axis(Axis::new()))
+        .color_scale(ColorScale::sqrt().scheme(Scheme::YlGnBu))
+        .layer(
+            Cell::cols(data::olympians(), "sport", "gold")
+                .transform(Group::xy().fill(Reduce::Count)),
         )
 }
 
 /// `Plot.dot(olympians, Plot.group({r: "count"}, {x: "sport", y: "gold"}))`
 fn e12() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_bottom(100.)
-        .x(sport_axis)
-        .y(|y| gold_axis(y.type_name("point")))
-        .r(|r| r.range([0., 12.]))
-        .mark(
-            dot(data::olympians())
-                .x("sport")
-                .y("gold")
-                .group_xy()
-                .group_output("r", GroupReducer::Count),
+        .x_axis(sport_axis())
+        .y_axis(gold_axis(Axis::point()))
+        .radius_scale(NumericScale::new().range(0.0..=12.0))
+        .layer(
+            Scatter::cols(data::olympians(), "sport", "gold")
+                .transform(Group::xy().r(Reduce::Count)),
         )
 }
 
 /// `Plot.dot(olympians, Plot.group({r: "count"}, {x: "sport", y: "gold", stroke: "sex"}))`
 fn e13() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_bottom(100.)
-        .x(sport_axis)
-        .y(|y| gold_axis(y.type_name("point")))
-        .r(|r| r.range([0., 12.]))
-        .mark(
-            dot(data::olympians())
-                .x("sport")
-                .y("gold")
-                .stroke("sex")
-                .group_xy()
-                .group_output("r", GroupReducer::Count),
+        .x_axis(sport_axis())
+        .y_axis(gold_axis(Axis::point()))
+        .radius_scale(NumericScale::new().range(0.0..=12.0))
+        .layer(
+            Scatter::cols(data::olympians(), "sport", "gold")
+                .stroke_col("sex")
+                .transform(Group::xy().r(Reduce::Count)),
         )
 }
 
@@ -305,41 +287,35 @@ fn e13() -> Plot {
 /// mark's `filter` sees only records; the text output's reducer leaves the
 /// smaller sports blank instead.
 fn e14() -> Plot {
-    let stacked = |mark: Mark| {
-        mark.stack_x()
-            .stack_order(StackOrder::Value)
-            .stack_reverse(true)
-    };
-    Plot::plot()
+    let stack = || Stack::x().order(StackOrder::Value).reverse(true);
+    Plot::new()
         .height(100.)
-        .x(|x| x.percent(true))
-        .mark(stacked(
-            bar_x(data::olympians())
-                .z("sport")
+        .x_axis(Axis::new().percent(true))
+        .layer(
+            Bar::horizontal_data(data::olympians())
+                .series_col("sport")
                 .fill_opacity(0.2)
                 .inset(0.5)
-                .group_z()
-                .group_output("x", GroupReducer::Proportion)
-                .into_mark(),
-        ))
-        .mark(stacked(
-            text(data::olympians())
-                .z("sport")
-                .text("sport")
-                .text_rotate(90.)
-                .group_z()
-                .group_output("x", GroupReducer::Proportion)
-                .group_output(
-                    "text",
-                    GroupReducer::custom(|values, records| {
-                        if values.len() > 200 && records.len() > 200 {
-                            values.first().cloned().unwrap_or(Value::Null)
-                        } else {
-                            Value::Null
-                        }
-                    }),
+                .transform(Group::z().x_out(Reduce::Proportion))
+                .transform(stack()),
+        )
+        .layer(
+            Text::from_data(data::olympians())
+                .series_col("sport")
+                .text_col("sport")
+                .rotate(90.)
+                .transform(
+                    Group::z().x_out(Reduce::Proportion).text(Reduce::custom(
+                        |values, records| {
+                            if values.len() > 200 && records.len() > 200 {
+                                values.first().cloned().unwrap_or(Value::Null)
+                            } else {
+                                Value::Null
+                            }
+                        },
+                    )),
                 )
-                .into_mark(),
-        ))
-        .mark(rule_x([0., 1.]))
+                .transform(stack()),
+        )
+        .layer(Rule::x_values([0., 1.]))
 }

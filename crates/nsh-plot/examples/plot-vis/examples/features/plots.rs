@@ -22,46 +22,40 @@ fn stocks() -> Dataset {
 }
 
 fn e01() -> Plot {
-    Plot::plot().mark(frame()).mark(
-        text(["Hello, world!"])
-            .text(Channel::identity())
-            .frame_anchor(FrameAnchor::Middle),
-    )
+    Plot::new()
+        .layer(Frame::new())
+        .layer(Text::annotation("Hello, world!").frame_anchor(FrameAnchor::Middle))
 }
 
 fn e02() -> Plot {
-    Plot::plot().mark(line_y(data::aapl()).x("Date").y("Close"))
+    Plot::new().layer(Line::y_cols(data::aapl(), "Date", "Close"))
 }
 
 fn e03() -> Plot {
-    Plot::plot()
-        .mark(rule_y([0.]))
-        .mark(line_y(data::goog()).x("Date").y("Close").stroke("red"))
-        .mark(line_y(data::aapl()).x("Date").y("Close").stroke("blue"))
+    Plot::new()
+        .rule_y(0.)
+        .layer(Line::y_cols(data::goog(), "Date", "Close").stroke(Color::red()))
+        .layer(Line::y_cols(data::aapl(), "Date", "Close").stroke(Color::blue()))
 }
 
 fn e04() -> Plot {
-    Plot::plot()
-        .color(|c| c.legend(true))
-        .mark(rule_y([0.]))
-        .mark(line_y(stocks()).x("Date").y("Close").stroke("Symbol"))
+    Plot::new()
+        .color_scale(ColorScale::new().legend(true))
+        .rule_y(0.)
+        .layer(Line::y_cols(stocks(), "Date", "Close").stroke_col("Symbol"))
 }
 
 fn e05() -> Plot {
-    Plot::plot()
-        .x(|x| x.padding(0.4))
-        .mark(
-            bar_y(data::alphabet())
-                .x("letter")
-                .y("frequency")
+    Plot::new()
+        .x_axis(Axis::new().padding(0.4))
+        .layer(
+            Bar::vertical_cols(data::alphabet(), "letter", "frequency")
                 .dx(2.)
                 .dy(2.),
         )
-        .mark(
-            bar_y(data::alphabet())
-                .x("letter")
-                .y("frequency")
-                .fill("green")
+        .layer(
+            Bar::vertical_cols(data::alphabet(), "letter", "frequency")
+                .fill(Color::green())
                 .dx(-2.)
                 .dy(-2.),
         )
@@ -70,53 +64,47 @@ fn e05() -> Plot {
 /// Each side of the outer frame extends to its corresponding margin.
 fn e06() -> Plot {
     let (margin_top, margin_right, margin_bottom, margin_left) = (20., 20., 30., 40.);
-    Plot::plot()
+    Plot::new()
         .margin_top(margin_top)
         .margin_right(margin_right)
         .margin_bottom(margin_bottom)
         .margin_left(margin_left)
         .grid(true)
-        .mark(frame().stroke("gray").stroke_opacity(0.5).frame_insets([
-            -margin_top,
-            -margin_right,
-            -margin_bottom,
-            -margin_left,
-        ]))
-        .mark(
-            bar_y(data::alphabet())
-                .x("letter")
-                .y("frequency")
-                .fill("green"),
+        .layer(
+            Frame::new()
+                .stroke(Color::gray())
+                .stroke_opacity(0.5)
+                .insets([-margin_top, -margin_right, -margin_bottom, -margin_left]),
         )
-        .mark(frame())
+        .layer(
+            Bar::vertical_cols(data::alphabet(), "letter", "frequency").fill(Color::green()),
+        )
+        .layer(Frame::new())
 }
 
 /// The page's `fixed` toggle starts on: `aspectRatio: 1`.
 fn e07() -> Plot {
     let fixed = true;
-    let plot = Plot::plot()
+    let plot = Plot::new()
         .grid(true)
         .inset(10.)
-        .color(|c| c.legend(true))
-        .mark(frame())
-        .mark(
-            dot(data::penguins())
-                .x("culmen_length_mm")
-                .y("culmen_depth_mm")
-                .stroke("species"),
+        .color_scale(ColorScale::new().legend(true))
+        .layer(Frame::new())
+        .layer(
+            Scatter::cols(data::penguins(), "culmen_length_mm", "culmen_depth_mm")
+                .stroke_col("species"),
         );
     if fixed { plot.aspect_ratio(1.) } else { plot }
 }
 
 fn e08() -> Plot {
-    Plot::plot()
+    Plot::new()
         .title("For charts, an informative title")
         .subtitle("Subtitle to follow with additional context")
         .caption("Figure 1. A chart with a title, subtitle, and caption.")
-        .mark(frame())
-        .mark(
-            text(["Titles, subtitles, captions, and annotations assist inter\u{ad}pretation by telling the reader what’s interesting. Don’t make the reader work to find what you already know."])
-                .text(Channel::identity())
+        .layer(Frame::new())
+        .layer(
+            Text::annotation("Titles, subtitles, captions, and annotations assist inter\u{ad}pretation by telling the reader what’s interesting. Don’t make the reader work to find what you already know.")
                 .line_width(30.)
                 .frame_anchor(FrameAnchor::Middle),
         )

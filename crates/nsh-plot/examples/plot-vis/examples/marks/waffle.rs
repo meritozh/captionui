@@ -19,18 +19,6 @@ pub fn examples() -> Vec<Example> {
     ]
 }
 
-/// Plot's `groupZ({y: "count"}, …)`: one group per series, counting rows
-/// into y.
-fn group_z_count<M: From<Mark> + Into<Mark>>(mark: M) -> M {
-    let mut mark: Mark = mark.into();
-    mark.group = Some(GroupConfig {
-        both: false,
-        axis: None,
-        outputs: vec![GroupOutput::new("y", GroupReducer::Count)],
-    });
-    mark.into()
-}
-
 /// The docs' `survey`.
 fn survey() -> Dataset {
     Dataset::new(
@@ -47,7 +35,7 @@ fn survey() -> Dataset {
             ),
         ]
         .map(|(question, yes)| {
-            Table::empty()
+            Row::empty()
                 .with("question", Value::text(question))
                 .with("yes", Value::Number(yes))
         }),
@@ -58,61 +46,59 @@ fn survey() -> Dataset {
 /// "pears"]}).plot({height: 420})`; the parallel `x` array is zipped into
 /// the data.
 fn e01() -> Plot {
-    let fruit = Dataset::new(
-        [212., 207., 315., 11.]
-            .into_iter()
-            .zip(["apples", "bananas", "oranges", "pears"])
-            .map(|(value, name)| {
-                Table::empty()
-                    .with("value", Value::Number(value))
-                    .with("x", Value::text(name))
-            }),
-    );
+    let fruit = [
+        ("apples", 212.),
+        ("bananas", 207.),
+        ("oranges", 315.),
+        ("pears", 11.),
+    ];
     // Plot's array channels carry no name, so its axes go unlabelled.
-    waffle_y(fruit)
-        .x("x")
-        .y("value")
-        .plot()
+    Waffle::vertical(fruit, |&(x, _)| x, |&(_, y)| y)
+        .into_plot()
         .height(420.)
-        .x(|x| x.no_label())
-        .y(|y| y.no_label())
+        .x_axis(Axis::new().no_label())
+        .y_axis(Axis::new().no_label())
 }
 
 /// `Plot.waffleY(olympians, Plot.groupX({y: "count"}, {x: "sex"})).plot({x: {label: null}})`
 fn e02() -> Plot {
-    waffle_y(data::olympians())
-        .x("sex")
-        .group_x()
-        .plot()
-        .x(|x| x.no_label())
+    Waffle::vertical_data(data::olympians())
+        .x_col("sex")
+        .transform(Group::x())
+        .into_plot()
+        .x_axis(Axis::new().no_label())
 }
 
 /// The docs' unit picker starts at 10.
 fn e03() -> Plot {
-    Plot::plot()
-        .fx_scale(|fx| fx.interval("5 years").no_label())
-        .mark(group_z_count(
-            waffle_y(data::olympians()).fx("date_of_birth").unit(10.),
-        ))
+    Plot::new()
+        .fx_axis(FacetAxis::new().interval(Interval::Years(5)).no_label())
+        .layer(
+            Waffle::vertical_data(data::olympians())
+                .facet_x_col("date_of_birth")
+                .unit(10.)
+                .transform(Group::z().y_out(Reduce::Count)),
+        )
 }
 
 fn e04() -> Plot {
-    Plot::plot()
-        .fx_scale(|fx| fx.interval(10.))
-        .color(|c| c.legend(true))
-        .mark(group_z_count(
-            waffle_y(data::olympians())
-                .fill("sex")
-                .sort("sex", false)
-                .fx("weight")
-                .unit(10.),
-        ))
+    Plot::new()
+        .fx_axis(FacetAxis::new().interval(Interval::Step(10.)))
+        .color_scale(ColorScale::new().legend(true))
+        .layer(
+            Waffle::vertical_data(data::olympians())
+                .fill_col("sex")
+                .sort_col("sex")
+                .facet_x_col("weight")
+                .unit(10.)
+                .transform(Group::z().y_out(Reduce::Count)),
+        )
 }
 
 /// `rx: "100%"` is a corner radius past half the cell, which clamps to a
 /// circle as SVG's does.
 fn e05() -> Plot {
-    Plot::plot()
+    Plot::new()
         .no_axes()
         .no_labels()
         .height(260.)
@@ -120,33 +106,33 @@ fn e05() -> Plot {
         .margin_bottom(70.)
         .title("Subdued")
         .subtitle("Of 120 surveyed Syrian teenagers:")
-        .mark(
-            axis_fx()
+        .layer(
+            FacetAxisMark::fx()
                 .line_width(10.)
-                .axis_anchor(AxisAnchor::Bottom)
+                .anchor(AxisAnchor::Bottom)
                 .dy(20.),
         )
-        .mark(
-            waffle_y(Dataset::length(1))
-                .y(Value::Number(120.))
+        .layer(
+            Waffle::vertical_data([()])
+                .y_by(|_| 120.)
                 .fill_opacity(0.4)
                 .corner_radius(100.),
         )
-        .mark(
-            waffle_y(survey())
-                .fx("question")
-                .y("yes")
+        .layer(
+            Waffle::vertical_data(survey())
+                .facet_x_col("question")
+                .y_col("yes")
                 .corner_radius(100.)
-                .fill("orange"),
+                .fill(Color::orange()),
         )
-        .mark(
-            text(survey())
-                .fx("question")
-                .text(|d: &Table| Value::text(format!("{}%", (d.num("yes") / 120. * 100.).round())))
+        .layer(
+            Text::from_data(survey())
+                .facet_x_col("question")
+                .text_by(|d| format!("{}%", (d.num("yes") / 120. * 100.).round()))
                 .frame_anchor(FrameAnchor::Bottom)
                 .line_anchor(LineAnchor::Top)
                 .dy(6.)
-                .fill("orange")
+                .fill(Color::orange())
                 .font_size(24.)
                 .font_weight(700),
         )
@@ -154,15 +140,11 @@ fn e05() -> Plot {
 
 /// The docs' apples slider starts at 512.
 fn e06() -> Plot {
-    let apples = Dataset::new([Table::empty()
-        .with("value", Value::Number(512.))
-        .with("y", Value::text("apples"))]);
+    let apples = [("apples", 512.)];
     // Plot's array channels carry no name, so its axes go unlabelled.
-    waffle_x(apples)
-        .y("y")
-        .x("value")
-        .plot()
+    Waffle::horizontal(apples, |&(_, x)| x, |&(y, _)| y)
+        .into_plot()
         .height(240.)
-        .x(|x| x.no_label())
-        .y(|y| y.no_label())
+        .x_axis(Axis::new().no_label())
+        .y_axis(Axis::new().no_label())
 }

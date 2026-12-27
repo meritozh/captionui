@@ -679,6 +679,55 @@ pub struct GeoProjection {
 }
 
 impl GeoProjection {
+    pub fn albers_usa() -> Self {
+        Self::named("albers-usa").unwrap()
+    }
+    pub fn albers() -> Self {
+        Self::named("albers").unwrap()
+    }
+    pub fn identity() -> Self {
+        Self::named("identity").unwrap()
+    }
+    pub fn reflect_y() -> Self {
+        Self::named("reflect-y").unwrap()
+    }
+    pub fn azimuthal_equal_area() -> Self {
+        Self::named("azimuthal-equal-area").unwrap()
+    }
+    pub fn azimuthal_equidistant() -> Self {
+        Self::named("azimuthal-equidistant").unwrap()
+    }
+    pub fn conic_conformal() -> Self {
+        Self::named("conic-conformal").unwrap()
+    }
+    pub fn conic_equal_area() -> Self {
+        Self::named("conic-equal-area").unwrap()
+    }
+    pub fn conic_equidistant() -> Self {
+        Self::named("conic-equidistant").unwrap()
+    }
+    pub fn equal_earth() -> Self {
+        Self::named("equal-earth").unwrap()
+    }
+    pub fn equirectangular() -> Self {
+        Self::named("equirectangular").unwrap()
+    }
+    pub fn gnomonic() -> Self {
+        Self::named("gnomonic").unwrap()
+    }
+    pub fn mercator() -> Self {
+        Self::named("mercator").unwrap()
+    }
+    pub fn orthographic() -> Self {
+        Self::named("orthographic").unwrap()
+    }
+    pub fn stereographic() -> Self {
+        Self::named("stereographic").unwrap()
+    }
+    pub fn transverse_mercator() -> Self {
+        Self::named("transverse-mercator").unwrap()
+    }
+
     /// A projection by Plot's name: `"albers-usa"`, `"equal-earth"`,
     /// `"orthographic"`, `"mercator"` …
     pub fn named(name: &str) -> Option<Self> {

@@ -23,65 +23,67 @@ fn statemesh() -> Geometry {
 }
 
 fn e01() -> Plot {
-    Plot::plot()
+    Plot::new()
         .projection("albers-usa")
-        .mark(geo(statemesh()))
-        .mark(
-            text(data::states())
-                .centroid()
-                .text("name")
-                .fill("currentColor")
-                .stroke("var(--vp-c-bg)"),
+        .layer(Geo::shape(statemesh()))
+        .layer(
+            Text::from_data(data::states())
+                .transform(GeoCentroid)
+                .text_col("name")
+                .fill(Color::Current)
+                .stroke(Color::Background),
         )
 }
 
 /// `Plot.voronoi(counties, Plot.centroid()).plot({projection: "albers"})`
 fn e02() -> Plot {
-    voronoi(data::counties())
-        .centroid()
-        .plot()
+    Voronoi::from_data(data::counties())
+        .transform(GeoCentroid)
+        .into_plot()
         .projection("albers")
 }
 
 fn e03() -> Plot {
-    dot(data::counties())
-        .centroid()
-        .plot()
+    Scatter::from_data(data::counties())
+        .transform(GeoCentroid)
+        .into_plot()
         .projection("albers-usa")
 }
 
 fn e04() -> Plot {
-    dot(data::counties())
-        .geo_centroid()
-        .plot()
+    Scatter::from_data(data::counties())
+        .transform(GeoCentroid)
+        .into_plot()
         .projection("albers-usa")
 }
 
 fn e05() -> Plot {
-    Plot::plot().projection(crate::examples::albers()).mark(
-        dot(data::counties())
-            .geo_centroid()
-            .hexbin_output("r", GroupReducer::Count),
-    )
+    Plot::new()
+        .projection(crate::examples::albers())
+        .layer(
+            Scatter::from_data(data::counties())
+                .transform(GeoCentroid)
+                .transform(HexbinTransform::new(20.).r(Reduce::Count)),
+        )
 }
 
 /// Gap: `Plot.pointer` on a tip is an interaction; the snapshot shows no
 /// pointer, so the tip draws nothing either way.
 fn e06() -> Plot {
-    Plot::plot()
+    Plot::new()
         .projection("albers-usa")
-        .mark(geo(statemesh()).stroke_opacity(0.2))
-        .mark(geo(data::nation()))
-        .mark(
-            dot(data::states())
-                .centroid()
-                .fill("red")
-                .stroke("var(--vp-c-bg-alt)"),
+        .layer(Geo::shape(statemesh()).stroke_opacity(0.2))
+        .layer(Geo::shape(data::nation()))
+        .layer(
+            Scatter::from_data(data::states())
+                .transform(GeoCentroid)
+                .fill(Color::red())
+                .stroke(Color::Background),
         )
-        .mark(
-            tip(data::states())
-                .centroid()
-                .tip_title("name")
+        .layer(
+            TipMark::from_data(data::states())
+                .transform(GeoCentroid)
+                .tip_title_col("name")
                 .pointer(),
         )
 }

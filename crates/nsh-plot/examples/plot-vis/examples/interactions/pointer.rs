@@ -19,34 +19,32 @@ pub fn examples() -> Vec<Example> {
 }
 
 fn e01() -> Plot {
-    Plot::plot()
-        .mark(
-            dot(data::penguins())
-                .x("culmen_length_mm")
-                .y("culmen_depth_mm")
-                .fill("red")
-                .r(8.)
+    Plot::new()
+        .layer(
+            Scatter::cols(data::penguins(), "culmen_length_mm", "culmen_depth_mm")
+                .fill(Color::red())
+                .radius(8.)
                 .pointer(),
         )
-        .mark(
-            dot(data::penguins())
-                .x("culmen_length_mm")
-                .y("culmen_depth_mm"),
-        )
+        .layer(Scatter::cols(
+            data::penguins(),
+            "culmen_length_mm",
+            "culmen_depth_mm",
+        ))
 }
 
 /// `Plot.lineY(aapl, {x: "Date", y: "Close", tip: "x"}).plot()`
 fn e02() -> Plot {
-    line(data::aapl()).x("Date").y("Close").tip_x().plot()
+    Line::cols(data::aapl(), "Date", "Close")
+        .tip(Tip::x())
+        .into_plot()
 }
 
 fn e03() -> Plot {
-    Plot::plot().mark(rule_y([0.])).mark(
-        line(data::bls_industry_unemployment())
-            .x("date")
-            .y("unemployed")
-            .stroke("industry")
-            .tip_x(),
+    Plot::new().rule_y(0.).layer(
+        Line::cols(data::bls_industry_unemployment(), "date", "unemployed")
+            .stroke_col("industry")
+            .tip(Tip::x()),
     )
 }
 
@@ -59,58 +57,55 @@ fn e04() -> Plot {
                 .with("logVolume", Value::number(d.num("Volume").log10()))
         })
         .collect();
-    Plot::plot()
-        .x(|x| x.label("Daily volume (log₁₀)"))
-        .mark(
-            rect_y(aapl.clone())
-                .x("logVolume")
-                .bin(Thresholds::Count(40))
-                .bin_output("y", GroupReducer::Count)
-                .tip_x(),
+    Plot::new()
+        .x_axis(Axis::new().label("Daily volume (log₁₀)"))
+        .layer(
+            Rect::vertical_col(aapl.clone(), "logVolume")
+                .transform(Bin::count(40).y(Reduce::Count))
+                .tip(Tip::x()),
         )
-        .mark(
-            dot(aapl)
-                .x("logVolume")
-                .bin(Thresholds::Count(40))
-                .bin_output("y", GroupReducer::Count)
-                .stack_y()
-                .stroke("red"),
+        .layer(
+            Scatter::from_data(aapl)
+                .x_set_col("logVolume")
+                .transform(Bin::count(40).y(Reduce::Count))
+                .transform(Stack::y())
+                .stroke(Color::red()),
         )
 }
 
 fn e05() -> Plot {
-    Plot::plot()
+    Plot::new()
         .height(160.)
-        .y(|y| y.axis(AxisAnchor::Right).grid(true).nice(true))
-        .mark(line(data::aapl()).x("Date").y("Close"))
-        .mark(
-            rule_x(data::aapl())
-                .x("Date")
-                .py("Close")
-                .stroke("red")
+        .y_axis(Axis::new().anchor(AxisAnchor::Right).grid(true).nice(true))
+        .layer(Line::cols(data::aapl(), "Date", "Close"))
+        .layer(
+            Rule::x_col(data::aapl(), "Date")
+                .pointer_y_col("Close")
+                .stroke(Color::red())
                 .pointer_x(),
         )
-        .mark(
-            dot(data::aapl())
-                .x("Date")
-                .y("Close")
-                .stroke("red")
+        .layer(
+            Scatter::cols(data::aapl(), "Date", "Close")
+                .stroke(Color::red())
                 .pointer_x(),
         )
-        .mark(
-            text(data::aapl())
-                .px("Date")
-                .py("Close")
+        .layer(
+            Text::from_data(data::aapl())
+                .pointer_x_col("Date")
+                .pointer_y_col("Close")
                 .dy(-17.)
                 .frame_anchor(FrameAnchor::TopLeft)
-                .font_variant("tabular-nums")
-                .text(|d: &Table| {
+                .font_variant(FontVariant::TabularNums)
+                .text_by(|d| {
                     let date = match d.value("Date") {
                         Value::Date(dt) => format_time("%Y-%m-%d", dt),
                         other => other.label().to_string(),
                     };
-                    let close = d.number("Close").map(|n| format!("{n:.2}")).unwrap_or_default();
-                    Value::text(format!("Date {date}   Close {close}"))
+                    let close = d
+                        .number("Close")
+                        .map(|n| format!("{n:.2}"))
+                        .unwrap_or_default();
+                    format!("Date {date}   Close {close}")
                 })
                 .pointer_x(),
         )

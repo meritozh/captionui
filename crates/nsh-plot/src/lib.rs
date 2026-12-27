@@ -1,37 +1,48 @@
-//! A Plot-style visualization library for Native Shell (NSH).
+//! A Rust-idiomatic data visualization library for Native Shell (NSH).
 //!
-//! This crate follows Observable Plot's model: data is a collection of records,
-//! marks read *channels* from each record, scales turn channel values into
-//! positions and colors, and transforms reshape the data between the two. A
-//! chart is a [`Plot`] value built from marks, and a [`Plot`] renders as a
-//! high-performance, interactive NSH element backed by native Canvas 2D
-//! drawing and reactive hover/tooltip layers.
+//! `nsh-plot` combines a Grammar-of-Graphics rendering engine (marks, scales,
+//! transforms, facets, projections, and retained Canvas 2D rendering) with an
+//! ergonomic, strongly-typed Rust API:
 //!
-//! ```ignore
+//! - **Typed Rust data first**: Pass `&[T]`, `Vec<T>`, or `Data<T>` directly to
+//!   layers with inferred closures (`|d| d.date`, `|d| d.close`). Dynamic
+//!   [`Dataset`] / [`Row`] data is available as a zero-copy opt-in adapter for
+//!   runtime CSV/JSON.
+//! - **Scoped layer structs**: [`Scatter`], [`Line`], [`Area`], [`Bar`], [`Rect`],
+//!   [`Cell`], [`Rule`], [`Tick`], [`Text`], [`Histogram`], [`BoxPlot`], [`Violin`],
+//!   [`Density`], [`Geo`], [`Raster`], [`Contour`], and more expose only inherent
+//!   methods valid for that mark.
+//! - **Explicit styling & enums**: Constant colors ([`Color`]) vs data-encoded
+//!   scales (`.fill_by(...)`) are unambiguous; scales ([`Axis`], [`ColorScale`],
+//!   [`NumericScale`]), color schemes ([`Scheme`]), markers ([`Marker`]), and
+//!   transforms ([`Bin`], [`Group`], [`Stack`], [`Window`], [`Normalize`],
+//!   [`Select`], [`Dodge`], [`Shift`], [`Map`], [`SortDomain`]) are strongly typed.
+//!
+//! ```
 //! use nsh_plot::prelude::*;
 //!
-//! let data = vec![
-//!     Table::empty().with("x", Value::text("a")).with("y", Value::Number(4.)),
-//!     Table::empty().with("x", Value::text("b")).with("y", Value::Number(7.)),
+//! struct Sale {
+//!     region: &'static str,
+//!     amount: f64,
+//! }
+//!
+//! let sales = vec![
+//!     Sale { region: "North", amount: 158.0 },
+//!     Sale { region: "South", amount: 42.0 },
 //! ];
 //!
-//! let plot = Plot::new(data)
-//!     .dot(|mark| mark.x("x").y("y"));
+//! let plot = Plot::from(sales)
+//!     .title("Sales by Region")
+//!     .y_axis(Axis::linear().zero(true).grid(true))
+//!     .with_layer(|data| {
+//!         Bar::vertical(data, |s| s.region, |s| s.amount)
+//!             .fill(Color::steel_blue())
+//!             .corner_radius(4.0)
+//!     })
+//!     .rule_y(0.0);
 //! ```
-//!
-//! The main pieces:
-//!
-//! - [`Table`] and [`Dataset`] hold the data.
-//! - [`Value`] is the scalar a channel reads.
-//! - [`Mark`] covers Plot's mark types: dot, line, area, bar, rect, cell, rule,
-//!   text, tick, vector, box, violin, hexbin, density, contour, pie, arc,
-//!   waffle and link. Its options (`x`, `fill`, `stack_y`, …) are builder
-//!   traits, which [`prelude`] brings into scope.
-//! - [`transform`] holds Plot's transforms: group, bin, stack, window, sort,
-//!   filter, normalize.
-//! - [`scale`] holds the scales and color ranges.
-//! - [`Plot`] assembles them and renders as an interactive NSH element.
 
+pub mod api;
 pub mod auto;
 pub mod css;
 mod debug_dump;
@@ -46,6 +57,7 @@ pub mod geo;
 pub mod hierarchy;
 pub mod io;
 pub mod mark;
+#[doc(hidden)]
 pub mod marks;
 pub mod options;
 pub mod paint;
@@ -64,53 +76,83 @@ pub mod transform;
 pub mod tree;
 pub mod value;
 
-/// The mark builder traits and the types and mark constructors most charts
-/// name. The builder methods (`x`, `fill`, `stack_y`, …) are trait methods,
-/// so a module that builds marks starts with `use nsh_plot::prelude::*`.
-pub mod prelude {
+#[cfg(test)]
+#[allow(unused_imports)]
+pub(crate) mod test_prelude {
     pub use crate::mark::{
-        AxisOptions, ChannelOptions, GeoOptions, ImageOptions, MarkOptions, RasterOptions,
-        StackOptions, StyleOptions, TextOptions, TransformOptions,
+        AxisOptions, ChannelOptions, Curve, GeoOptions, ImageOptions, Mark, MarkKind, MarkOptions,
+        RasterOptions, StackOptions, StyleOptions, TextOptions, TransformOptions, TypedMark,
     };
-    pub use crate::mark::{Curve, Mark, MarkKind, TypedMark};
     pub use crate::marks::*;
+    pub use crate::plot::Plot;
     pub use crate::{
-        Channel, ColorChannel, Dataset, GroupReducer, IntoChannel, NumberChannel, Plot, PlotImage,
+        Channel, ColorChannel, Dataset, GroupReducer, IntoChannel, NumberChannel, PlotImage,
         Reducer, RetainedPlot, Selector, StackOffset, Table, Thresholds, Value,
     };
 }
 
-pub use mark::{
-    Axis, BlendMode, GroupConfig, GroupOutput, Interval, MapConfig, MapReducer, MapTarget,
-    PointerConfig, PointerMode, SelectConfig, ShiftConfig, ShiftInterval, Sweep, TipOption,
-};
-pub use scale::{
-    BandScale, ColorRange, ColorScale, ContinuousScale, OrdinalScale, PointScale, PositionScale,
-    Transform,
-};
-pub use style::{ColorChannel, NumberChannel, Symbol};
-pub use table::{Channel, Dataset, IntoChannel, Table};
-pub use transform::{
-    Anchor, Bin, Dodge, DodgeAnchor, GroupReducer, Mapper, Reducer, Select, Selector, StackOffset,
-    StackedPoint, StackedSeries, Thresholds, WindowReducer,
-};
-pub use value::{PlotKind, Value};
+/// Common types for building charts with `nsh-plot`.
+///
+/// Layer methods are inherent, so `use nsh_plot::prelude::*` is purely a
+/// convenience import rather than a requirement for method resolution.
+pub mod prelude {
+    pub use crate::api::*;
+    pub use crate::geo::{GeoProjection, Geometry, Topology};
+    pub use crate::hierarchy::{TreeLayout, TreeSort, TreeSpec};
+    pub use crate::mark::{
+        BlendMode, Curve, FrameAnchor, Interval, LineAnchor, Marker, ShiftInterval, Sweep,
+        TextAnchor, VectorAnchor,
+    };
+    pub use crate::options::{AxisAnchor, LabelAnchor, ScaleType, TickFormat, Ticks};
+    pub use crate::plot::{Interaction, LegendPosition};
+    pub use crate::raster::{ImageRendering, Interpolate};
+    pub use crate::render::stack::{NormalizeBasis, Offset, StackAnchor, StackOrder};
+    pub use crate::retained::RetainedPlot;
+    pub use crate::style::Symbol;
+    pub use crate::table::Dataset;
+    pub use crate::theme::PlotTheme;
+    pub use crate::transform::{
+        Anchor, DodgeAnchor, GroupReducer, Mapper, Reducer, Selector, StackOffset, Thresholds,
+        WindowReducer,
+    };
+    pub use crate::value::Value;
+    pub use crate::{PlotImage, image_from_rgba};
+}
 
+// Primary Rust-idiomatic API at the crate root.
+pub use api::*;
+
+// Supporting enums, geometry, theming, and engine types.
 pub use frame::{FrameOptions, ScaleKind};
 pub use geo::{GeoProjection, Geometry, Topology};
 pub use hierarchy::{TreeLayout, TreeSort, TreeSpec};
+pub use mark::{
+    BlendMode, Curve, FrameAnchor, Interval, LineAnchor, Marker, PointerConfig, PointerMode,
+    ShiftInterval, Sweep, TextAnchor, TipOption, VectorAnchor,
+};
 pub use nsh_core::prelude::{Bounds, Hsla, Point, Points, Rgba, SharedString, Size};
 pub use options::{
     AxisAnchor, LabelAnchor, ScaleOptions, ScaleTransform, ScaleType, TickFormat, Ticks,
 };
-pub use plot::{Interaction, LegendPosition, Plot, PlotTitle};
+pub use plot::element::PointerMatch;
+pub use plot::{Interaction, LegendPosition, PlotTitle};
 pub use projection::{Equirectangular, Mercator, Projection, centroid, geojson_rings};
+pub use raster::{ImageRendering, Interpolate};
 pub use render::stack::{NormalizeBasis, Offset, StackAnchor, StackOrder};
 pub use retained::RetainedPlot;
-pub use plot::element::PointerMatch;
+pub use scale::{
+    BandScale, ColorRange, ContinuousScale, OrdinalScale, PointScale, PositionScale,
+};
+pub use style::{ColorChannel, NumberChannel, Symbol};
+pub use table::{Channel, Dataset, IntoChannel, Table};
 pub use theme::PlotTheme;
+pub use transform::{
+    Anchor, DodgeAnchor, GroupReducer, Mapper, Reducer, Selector, StackOffset, StackedPoint,
+    StackedSeries, Thresholds, WindowReducer,
+};
+pub use value::{PlotKind, Value};
 
-/// An image ready for an `image` or `raster` mark: its intrinsic pixel
+/// An image ready for an `Image` or `Raster` mark: its intrinsic pixel
 /// dimensions and the URI (`data:image/png;base64,...`, `asset:/...`, or URL)
 /// that NSH's native Canvas `draw_image` replays.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -132,8 +174,8 @@ impl PlotImage {
     }
 }
 
-/// Build a [`PlotImage`] from tightly-packed RGBA pixels, for an `image` or
-/// `raster` mark.
+/// Build a [`PlotImage`] from tightly-packed RGBA pixels, for an `Image` or
+/// `Raster` mark.
 ///
 /// `rgba` is `height` rows of `width` RGBA pixels (`width * height * 4` bytes).
 /// It is PNG-encoded once into a `data:image/png;base64,...` URI so NSH's

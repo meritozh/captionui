@@ -28,17 +28,17 @@ const GODS: [&str; 6] = [
 /// ```
 fn e01() -> Plot {
     let gods = || Dataset::values_of(GODS.map(Value::text));
-    Plot::plot()
+    Plot::new()
         .no_axes()
         .height(100.)
         .margin(20.)
         .margin_right(120.)
-        .mark(link(gods()).tree_link(TreeSpec::default()))
-        .mark(dot(gods()).tree_node(TreeSpec::default()))
-        .mark(
-            text(gods())
-                .tree_node(TreeSpec::default())
-                .text(Channel::Field("node:name".into()))
+        .layer(Link::from_data(gods()).transform(TreeLink::new(TreeSpec::default())))
+        .layer(Scatter::from_data(gods()).transform(TreeNode::new(TreeSpec::default())))
+        .layer(
+            Text::from_data(gods())
+                .transform(TreeNode::new(TreeSpec::default()))
+                .text_col("node:name")
                 .dx(6.),
         )
 }

@@ -1,12 +1,4 @@
-//! Plot's mark constructors: `Plot.dot(data, options)` is `dot(data)` here,
-//! with the options as builder calls, and `mark.plot()` draws it alone.
-//!
-//! ```
-//! use nsh_plot::prelude::*;
-//!
-//! let data = vec![Table::empty().with("x", Value::Number(1.)).with("y", Value::Number(2.))];
-//! let plot = Plot::plot().mark(dot(data).x("x").y("y")).mark(rule_y([0.]));
-//! ```
+//! Internal low-level mark constructors backing the engine.
 
 use crate::mark::*;
 use crate::table::Dataset;

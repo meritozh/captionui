@@ -34,7 +34,7 @@ fn bins() -> Dataset {
         let x0 = i as f64 * step;
         let x1 = x0 + step;
         let length = samples.iter().filter(|&&s| s >= x0 && s < x1).count();
-        Table::empty()
+        Row::empty()
             .with("x0", x0)
             .with("x1", x1)
             .with("length", length as f64)
@@ -42,89 +42,81 @@ fn bins() -> Dataset {
 }
 
 fn e01() -> Plot {
-    Plot::plot().projection("albers-usa").mark(
-        rect(data::countyboxes())
-            .x1("0") // or ([x1]) => x1
-            .y1("1") // or ([, y1]) => y1
-            .x2("2") // or ([,, x2]) => x2
-            .y2("3") // or ([,,, y2]) => y2
-            .stroke("currentColor"),
+    Plot::new().projection("albers-usa").layer(
+        Rect::from_data(data::countyboxes())
+            .x1_col("0") // or ([x1]) => x1
+            .y1_col("1") // or ([, y1]) => y1
+            .x2_col("2") // or ([,, x2]) => x2
+            .y2_col("3") // or ([,,, y2]) => y2
+            .stroke(Color::Current),
     )
 }
 
 /// `Plot.rectY(bins, {x1: "x0", x2: "x1", y: "length"}).plot({round: true})`
 fn e02() -> Plot {
-    rect_y(bins())
-        .x1("x0")
-        .x2("x1")
-        .y("length")
-        .plot()
-        .x(|x| x.round(true))
-        .y(|y| y.round(true))
+    Rect::vertical_data(bins())
+        .x1_col("x0")
+        .x2_col("x1")
+        .y_col("length")
+        .into_plot()
+        .x_axis(Axis::new().round(true))
+        .y_axis(Axis::new().round(true))
 }
 
 /// `Plot.rectY(d3.range(1000).map(d3.randomNormal()), Plot.binX()).plot()`
 fn e03() -> Plot {
     let mut normal = data::random_normal(3);
     let samples: Vec<f64> = (0..1000).map(|_| normal()).collect();
-    rect_y(samples)
-        .bin(Thresholds::Auto)
-        .bin_output("y", GroupReducer::Count)
-        .plot()
+    Rect::vertical_data(Dataset::values_of(samples))
+        .transform(Bin::auto().y(Reduce::Count))
+        .into_plot()
 }
 
 fn e04() -> Plot {
-    Plot::plot()
-        .color(|c| c.legend(true))
-        .mark(
-            rect_y(data::olympians())
-                .x("weight")
-                .fill("sex")
-                .bin(Thresholds::Auto)
-                .bin_output("y", GroupReducer::Count),
+    Plot::new()
+        .color_scale(ColorScale::new().legend(true))
+        .layer(
+            Rect::vertical_col(data::olympians(), "weight")
+                .fill_col("sex")
+                .transform(Bin::auto().y(Reduce::Count)),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
 
 fn e05() -> Plot {
-    Plot::plot()
-        .x(|x| x.round(true))
-        .y(|y| y.round(true))
-        .color(|c| c.legend(true))
-        .mark(
-            rect_y(data::olympians())
-                .x("weight")
-                .fill("sex")
-                .mix_blend_mode(BlendMode::Multiply)
-                .bin(Thresholds::Auto)
-                .bin_output("y2", GroupReducer::Count),
+    Plot::new()
+        .x_axis(Axis::new().round(true))
+        .y_axis(Axis::new().round(true))
+        .color_scale(ColorScale::new().legend(true))
+        .layer(
+            Rect::vertical_col(data::olympians(), "weight")
+                .fill_col("sex")
+                .blend_mode(BlendMode::Multiply)
+                .transform(Bin::auto().y2(Reduce::Count)),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
 
 fn e06() -> Plot {
-    Plot::plot()
-        .mark(
-            rect_y(data::olympians())
-                .x("weight")
-                .fy("sex")
-                .bin(Thresholds::Auto)
-                .bin_output("y", GroupReducer::Count),
+    Plot::new()
+        .layer(
+            Rect::vertical_col(data::olympians(), "weight")
+                .facet_y_col("sex")
+                .transform(Bin::auto().y(Reduce::Count)),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
 
 fn e07() -> Plot {
-    Plot::plot()
+    Plot::new()
         .height(640.)
         .margin_left(60.)
-        .color(|c| c.scheme("YlGnBu").type_name("symlog"))
-        .mark(
-            rect(data::diamonds())
-                .x("carat")
-                .y("price")
-                .bin(Thresholds::Count(100))
-                .bin_output("fill", GroupReducer::Count),
+        .color_scale(ColorScale::symlog().scheme(Scheme::YlGnBu))
+        .layer(
+            Rect::from_data(data::diamonds())
+                .x_col("carat")
+                .y_col("price")
+                .transform(Bin::count(100).fill(Reduce::Count)),
         )
 }
 
@@ -132,35 +124,34 @@ fn e07() -> Plot {
 /// in input order; `insetLeft`/`insetRight: 0.2` are an all-sides
 /// `inset(0.2)`.
 fn e08() -> Plot {
-    // Gap: the stack has no field `order` ("HeadCount", reversed), so the
-    // rows are sorted by it up front and stacked in input order.
-    let mut sorted: Vec<Table> = data::povcalnet().rows().to_vec();
+    // Rows are sorted by HeadCount descending up front and stacked in input order.
+    let mut sorted: Vec<Row> = data::povcalnet().rows().to_vec();
     sorted.sort_by(|a, b| b.num("HeadCount").total_cmp(&a.num("HeadCount")));
-    Plot::plot()
-        .x(|x| x.label("Population (millions)"))
-        .y(|y| {
-            y.percent(true)
-                .label("Proportion living on less than $30 per day (%)")
-        })
-        .mark(
-            rect_y(Dataset::new(sorted))
+    Plot::new()
+        .x_axis(Axis::new().label("Population (millions)"))
+        .y_axis(
+            Axis::new()
+                .percent(true)
+                .label("Proportion living on less than $30 per day (%)"),
+        )
+        .layer(
+            Rect::vertical_col(Dataset::new(sorted), "ReqYearPopulation")
                 .filter(|d| {
                     d.text("CoverageType")
                         .is_some_and(|t| t.as_ref() == "N" || t.as_ref() == "A")
                 })
-                .x("ReqYearPopulation")
-                .y2("HeadCount") // y2 to avoid stacking by y
-                .stack_x()
-                .tip_title(|d: &Table| {
-                    Value::text(format!(
+                .y2_col("HeadCount") // y2 to avoid stacking by y
+                .transform(Stack::x())
+                .tip_title(|d| {
+                    format!(
                         "{}\n{:.1}%",
                         d.text("CountryName").map_or("", |s| s.as_ref()),
                         d.num("HeadCount") * 100.
-                    ))
+                    )
                 })
                 .inset(0.2),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
 
 fn e09() -> Plot {
@@ -170,30 +161,24 @@ fn e09() -> Plot {
         .filter(|d| d.date("date").is_some_and(|date| date.year() == 2015))
         .cloned()
         .collect();
-    Plot::plot()
+    Plot::new()
         .aspect_ratio(1.)
-        .y(|y| {
-            y.ticks(12).tick_format(|v: &Value| {
-                // Plot.formatMonth("en", "narrow")
-                // d3's formatMonth wraps month 12 back to January.
-                let month = (v.as_number().unwrap_or(0.) as usize) % 12;
-                "JFMAMJJASOND"
-                    .chars()
-                    .nth(month)
-                    .map(String::from)
-                    .unwrap_or_default()
-            })
-        })
-        .mark(
-            rect(year2015)
-                .x(Channel::number(|d| {
-                    d.date("date").map_or(f64::NAN, |date| date.day() as f64)
-                }))
-                .y(Channel::number(|d| {
-                    d.date("date").map_or(f64::NAN, |date| date.month0() as f64)
-                }))
+        .y_axis(Axis::new().ticks(12).tick_format(|v: &Value| {
+            // Plot.formatMonth("en", "narrow")
+            // d3's formatMonth wraps month 12 back to January.
+            let month = (v.as_number().unwrap_or(0.) as usize) % 12;
+            "JFMAMJJASOND"
+                .chars()
+                .nth(month)
+                .map(String::from)
+                .unwrap_or_default()
+        }))
+        .layer(
+            Rect::from_data(year2015)
+                .x_by(|d| d.date("date").map_or(f64::NAN, |date| date.day() as f64))
+                .y_by(|d| d.date("date").map_or(f64::NAN, |date| date.month0() as f64))
                 .interval(Interval::Step(1.))
-                .fill("temp_max")
+                .fill_col("temp_max")
                 .inset(0.5),
         )
 }
@@ -201,47 +186,41 @@ fn e09() -> Plot {
 /// The docs' slider `r` starts at 4.
 fn e10() -> Plot {
     let r = 4.;
-    Plot::plot()
-        .mark(
-            rect_y(data::olympians())
-                .x("weight")
+    Plot::new()
+        .layer(
+            Rect::vertical_col(data::olympians(), "weight")
                 .corner_radius(r)
-                .bin(Thresholds::Count(10))
-                .bin_output("y", GroupReducer::Count),
+                .transform(Bin::count(10).y(Reduce::Count)),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
 
 /// Per-corner `ry2: 4, ry1: -4` has no counterpart: a uniform corner radius,
 /// clipped to the frame.
 fn e11() -> Plot {
-    Plot::plot()
-        .color(|c| c.legend(true))
-        .mark(
-            rect_y(data::olympians())
-                .x("weight")
-                .fill("sex")
+    Plot::new()
+        .color_scale(ColorScale::new().legend(true))
+        .layer(
+            Rect::vertical_col(data::olympians(), "weight")
+                .fill_col("sex")
                 .corner_radius(4.)
                 .clip(true)
-                .bin(Thresholds::Auto)
-                .bin_output("y", GroupReducer::Count),
+                .transform(Bin::auto().y(Reduce::Count)),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
 
 /// Per-corner `rx1y2: 10, rx1y1: -10` has no counterpart: a uniform corner
 /// radius, clipped to the frame.
 fn e12() -> Plot {
-    Plot::plot()
-        .color(|c| c.legend(true))
-        .mark(
-            rect_y(data::olympians())
-                .x("weight")
-                .fill("sex")
+    Plot::new()
+        .color_scale(ColorScale::new().legend(true))
+        .layer(
+            Rect::vertical_col(data::olympians(), "weight")
+                .fill_col("sex")
                 .corner_radius(10.)
                 .clip(true)
-                .bin(Thresholds::Auto)
-                .bin_output("y", GroupReducer::Count),
+                .transform(Bin::auto().y(Reduce::Count)),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }

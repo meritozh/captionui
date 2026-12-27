@@ -22,138 +22,130 @@ pub fn examples() -> Vec<Example> {
 
 /// `Plot.rectY(olympians, Plot.binX({y: "count"}, {x: "weight"}))`
 fn e01() -> Plot {
-    Plot::plot()
-        .y(|y| y.grid(true))
-        .mark(
-            rect_y(data::olympians())
-                .x("weight")
-                .bin_output("y", GroupReducer::Count),
+    Plot::new()
+        .y_axis(Axis::new().grid(true))
+        .layer(
+            Rect::vertical_col(data::olympians(), "weight")
+                .transform(Bin::auto().y(Reduce::Count)),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
 
 /// `Plot.rect(olympians, Plot.binX({fill: "count"}, {x: "weight"}))`
 fn e02() -> Plot {
-    rect(data::olympians())
-        .x("weight")
-        .bin_output("fill", GroupReducer::Count)
-        .plot()
-        .color(|c| c.scheme("YlGnBu"))
+    Rect::from_data(data::olympians())
+        .x_col("weight")
+        .transform(Bin::auto().fill(Reduce::Count))
+        .into_plot()
+        .color_scale(ColorScale::new().scheme(Scheme::YlGnBu))
 }
 
 /// `Plot.rectY(olympians, Plot.binX({y: "count"}, {x: "weight", fill: "sex"}))`
 fn e03() -> Plot {
-    Plot::plot()
-        .y(|y| y.grid(true))
-        .color(|c| c.legend(true))
-        .mark(
-            rect_y(data::olympians())
-                .x("weight")
-                .fill("sex")
-                .bin_output("y", GroupReducer::Count),
+    Plot::new()
+        .y_axis(Axis::new().grid(true))
+        .color_scale(ColorScale::new().legend(true))
+        .layer(
+            Rect::vertical_col(data::olympians(), "weight")
+                .fill_col("sex")
+                .transform(Bin::auto().y(Reduce::Count)),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
 
 /// `Plot.binX({y2: "count"}, {x: "weight", fill: "sex", mixBlendMode: "multiply"})`
 fn e04() -> Plot {
-    Plot::plot()
-        .y(|y| y.grid(true))
-        .mark(
-            rect_y(data::olympians())
-                .x("weight")
-                .fill("sex")
-                .mix_blend_mode(BlendMode::Multiply)
-                .bin_output("y2", GroupReducer::Count),
+    Plot::new()
+        .y_axis(Axis::new().grid(true))
+        .layer(
+            Rect::vertical_col(data::olympians(), "weight")
+                .fill_col("sex")
+                .blend_mode(BlendMode::Multiply)
+                .transform(Bin::auto().y2(Reduce::Count)),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
 
 /// `Plot.rectX(olympians, Plot.binY({x: "count"}, {y: "weight"}))`
 fn e05() -> Plot {
-    Plot::plot()
-        .x(|x| x.grid(true))
-        .mark(
-            rect_x(data::olympians())
-                .y("weight")
-                .bin_output("x", GroupReducer::Count),
+    Plot::new()
+        .x_axis(Axis::new().grid(true))
+        .layer(
+            Rect::horizontal_col(data::olympians(), "weight")
+                .transform(Bin::auto().x(Reduce::Count)),
         )
-        .mark(rule_x([0.]))
+        .layer(Rule::x(0.))
 }
 
 /// `Plot.rect(olympians, Plot.bin({fill: "count"}, {x: "weight", y: "height"}))`
 fn e06() -> Plot {
-    rect(data::olympians())
-        .x("weight")
-        .y("height")
-        .bin_output("fill", GroupReducer::Count)
-        .plot()
-        .color(|c| c.scheme("YlGnBu"))
+    Rect::from_data(data::olympians())
+        .x_col("weight")
+        .y_col("height")
+        .transform(Bin::auto().fill(Reduce::Count))
+        .into_plot()
+        .color_scale(ColorScale::new().scheme(Scheme::YlGnBu))
 }
 
 /// `Plot.dot(olympians, Plot.bin({r: "count"}, {x: "weight", y: "height"}))`
 fn e07() -> Plot {
-    Plot::plot().r(|r| r.range([0., 6.])).mark(
-        dot(data::olympians())
-            .x("weight")
-            .y("height")
-            .bin_output("r", GroupReducer::Count),
-    )
+    Plot::new()
+        .radius_scale(NumericScale::new().range(0.0..=6.0))
+        .layer(
+            Scatter::cols(data::olympians(), "weight", "height")
+                .transform(Bin::auto().r(Reduce::Count)),
+        )
 }
 
 /// `Plot.dot(olympians, Plot.bin({r: "count"}, {x: "weight", y: "height", stroke: "sex"}))`
 fn e08() -> Plot {
-    Plot::plot().r(|r| r.range([0., 6.])).mark(
-        dot(data::olympians())
-            .x("weight")
-            .y("height")
-            .stroke("sex")
-            .bin_output("r", GroupReducer::Count),
-    )
+    Plot::new()
+        .radius_scale(NumericScale::new().range(0.0..=6.0))
+        .layer(
+            Scatter::cols(data::olympians(), "weight", "height")
+                .stroke_col("sex")
+                .transform(Bin::auto().r(Reduce::Count)),
+        )
 }
 
 /// `Plot.dot(olympians, Plot.binX({r: "count"}, {x: "weight"}))`
 fn e09() -> Plot {
-    Plot::plot().r(|r| r.range([0., 14.])).mark(
-        dot(data::olympians())
-            .x("weight")
-            .bin_output("r", GroupReducer::Count),
-    )
+    Plot::new()
+        .radius_scale(NumericScale::new().range(0.0..=14.0))
+        .layer(
+            Scatter::from_data(data::olympians())
+                .x_set_col("weight")
+                .transform(Bin::auto().r(Reduce::Count)),
+        )
 }
 
 /// `Plot.areaY(…, Plot.binX({y: "count", filter: null}, …))` and a `lineY`.
 fn e10() -> Plot {
-    Plot::plot()
-        .y(|y| y.grid(true))
-        .mark(
-            area_y(data::olympians())
-                .x("weight")
+    Plot::new()
+        .y_axis(Axis::new().grid(true))
+        .layer(
+            Area::vertical_x_col(data::olympians(), "weight")
                 .fill_opacity(0.2)
-                .bin_output("y", GroupReducer::Count)
-                .bin_keep_empty(),
+                .transform(Bin::auto().y(Reduce::Count).keep_empty()),
         )
-        .mark(
-            line_y(data::olympians())
-                .x("weight")
-                .bin_output("y", GroupReducer::Count)
-                .bin_keep_empty(),
+        .layer(
+            Line::y_x_col(data::olympians(), "weight")
+                .transform(Bin::auto().y(Reduce::Count).keep_empty()),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
 
 /// `Plot.rectY(olympians, Plot.binX({y: "count"}, {x: "weight", cumulative}))`,
 /// with the docs' `cumulative` toggle on.
 fn e11() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_left(60.)
-        .y(|y| y.grid(true))
-        .mark(
-            rect_y(data::olympians())
-                .x("weight")
-                .bin_cumulative(1)
-                .bin_output("y", GroupReducer::Count),
+        .y_axis(Axis::new().grid(true))
+        .layer(
+            Rect::vertical_col(data::olympians(), "weight")
+                .transform(Bin::auto().cumulative(Cumulative::Forward).y(Reduce::Count)),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
 
 /// The sports ordered by their athletes' median weight, the docs'
@@ -201,31 +193,30 @@ fn group_sports_by_median_weight() -> Vec<Value> {
 
 /// `Plot.rect(olympians, Plot.binX({fill: "proportion-facet"}, {x: "weight", fy: "sport", inset: 0.5}))`
 fn e12() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_left(100.)
         .padding(0.)
-        .x(|x| x.grid(true))
-        .fy_scale(|fy| fy.domain(sports_by_median_weight()))
-        .color(|c| c.scheme("YlGnBu"))
-        .mark(
-            rect(data::olympians())
-                .x("weight")
-                .fy("sport")
+        .x_axis(Axis::new().grid(true))
+        .fy_axis(FacetAxis::new().domain(sports_by_median_weight()))
+        .color_scale(ColorScale::new().scheme(Scheme::YlGnBu))
+        .layer(
+            Rect::from_data(data::olympians())
+                .x_col("weight")
+                .facet_y_col("sport")
                 .inset(0.5)
-                .bin_output("fill", GroupReducer::parse("proportion-facet").unwrap()),
+                .transform(Bin::auto().fill(Reduce::Proportion)),
         )
 }
 
 /// `Plot.rectY(olympians, Plot.binX({y: "count"}, {x: "weight", inset: 0}))`
 fn e13() -> Plot {
-    Plot::plot()
-        .x(|x| x.round(true))
-        .y(|y| y.grid(true))
-        .mark(
-            rect_y(data::olympians())
-                .x("weight")
+    Plot::new()
+        .x_axis(Axis::new().round(true))
+        .y_axis(Axis::new().grid(true))
+        .layer(
+            Rect::vertical_col(data::olympians(), "weight")
                 .inset(0.)
-                .bin_output("y", GroupReducer::Count),
+                .transform(Bin::auto().y(Reduce::Count)),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }

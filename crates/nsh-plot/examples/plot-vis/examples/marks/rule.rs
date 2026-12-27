@@ -16,127 +16,112 @@ pub fn examples() -> Vec<Example> {
 }
 
 fn e01() -> Plot {
-    Plot::plot()
-        .y(|y| y.grid(true))
-        .mark(rule_y([0.]).stroke("red"))
-        .mark(line(data::aapl()).x("Date").y("Close"))
+    Plot::new()
+        .y_axis(Axis::new().grid(true))
+        .layer(Rule::y(0.).stroke(Color::red()))
+        .layer(Line::cols(data::aapl(), "Date", "Close"))
 }
 
 fn e02() -> Plot {
-    Plot::plot()
-        .y(|y| {
-            y.type_name("log")
+    Plot::new()
+        .y_axis(
+            Axis::log()
                 .grid(true)
                 .label("Change in price (%)")
                 .tick_format(|v: &Value| {
                     let d = v.as_number().unwrap_or(1.);
                     format!("{:+}", ((d - 1.) * 100.).round() as i64)
-                })
-        })
-        .mark(rule_y([1.]).stroke("red"))
-        .mark(
-            line(data::aapl())
-                .x("Date")
-                .y("Close")
-                .normalize_y(NormalizeBasis::First),
+                }),
+        )
+        .layer(Rule::y(1.).stroke(Color::red()))
+        .layer(
+            Line::cols(data::aapl(), "Date", "Close")
+                .transform(Normalize::y(NormalizeBasis::First)),
         )
 }
 
 fn e03() -> Plot {
-    Plot::plot().x(|x| x.domain([-4., 4.])).mark(
-        rule_x(data::normal_samples(500, "x", 7))
-            .x("x")
-            .stroke_opacity(0.2),
+    Plot::new().x_axis(Axis::new().domain(-4.0..=4.0)).layer(
+        Rule::x_col(data::normal_samples(500, "x", 7), "x").stroke_opacity(0.2),
     )
 }
 
 fn e04() -> Plot {
-    Plot::plot()
-        .y(|y| y.grid(true).label("Temperature (°C)"))
-        .color(|c| c.scheme("BuRd"))
-        .mark(rule_y([0.]))
-        .mark(
-            rule_x(data::seattle())
-                .x("date")
-                .y1("temp_min")
-                .y2("temp_max")
-                .stroke("temp_min"),
+    Plot::new()
+        .y_axis(Axis::new().grid(true).label("Temperature (°C)"))
+        .color_scale(ColorScale::new().scheme(Scheme::BuRd))
+        .layer(Rule::y(0.))
+        .layer(
+            Rule::x_col(data::seattle(), "date")
+                .y1_col("temp_min")
+                .y2_col("temp_max")
+                .stroke_col("temp_min"),
         )
 }
 
 fn e05() -> Plot {
-    Plot::plot()
+    Plot::new()
         .inset(6.)
         .no_labels()
-        .y(|y| y.grid(true).label("Stock price ($)"))
-        .color(|c| c.type_name("threshold").colors(["red", "green"]))
-        .mark(rule_x(data::aapl()).x("Date").y1("Low").y2("High"))
-        .mark(
-            rule_x(data::aapl())
-                .x("Date")
-                .y1("Open")
-                .y2("Close")
-                .stroke(ColorChannel::number(|d| d.num("Close") - d.num("Open")))
+        .y_axis(Axis::new().grid(true).label("Stock price ($)"))
+        .color_scale(ColorScale::typed(ScaleType::Threshold).colors([Color::red(), Color::green()]))
+        .layer(
+            Rule::x_col(data::aapl(), "Date")
+                .y1_col("Low")
+                .y2_col("High"),
+        )
+        .layer(
+            Rule::x_col(data::aapl(), "Date")
+                .y1_col("Open")
+                .y2_col("Close")
+                .stroke_by(|d| d.num("Close") - d.num("Open"))
                 .stroke_width(4.),
         )
 }
 
 fn e06() -> Plot {
-    Plot::plot()
-        .mark(
-            rule_x(data::simpsons())
-                .x("season")
-                .y("imdb_rating")
-                .group_x()
-                .group_output("y1", GroupReducer::Min)
-                .group_output("y2", GroupReducer::Max),
+    Plot::new()
+        .layer(
+            Rule::x_col(data::simpsons(), "season")
+                .y_set_col("imdb_rating")
+                .transform(Group::x().y1_out(Reduce::Min).y2_out(Reduce::Max)),
         )
-        .mark(
-            dot(data::simpsons())
-                .x("season")
-                .y("imdb_rating")
-                .fill("currentColor")
-                .stroke("var(--vp-c-bg)"),
+        .layer(
+            Scatter::cols(data::simpsons(), "season", "imdb_rating")
+                .fill(Color::Current)
+                .stroke(Color::Background),
         )
-        .mark(
-            line_y(data::simpsons())
-                .x("season")
-                .y("imdb_rating")
-                .stroke("red")
-                .group_x()
-                .group_output("y", GroupReducer::Median),
+        .layer(
+            Line::y_cols(data::simpsons(), "season", "imdb_rating")
+                .stroke(Color::red())
+                .transform(Group::x().y_out(Reduce::Median)),
         )
 }
 
 fn e07() -> Plot {
-    Plot::plot()
-        .x(|x| x.no_label())
-        .y(|y| y.percent(true))
-        .mark(
-            bar_y(data::alphabet())
-                .x("letter")
-                .y("frequency")
-                .fill("blue"),
+    Plot::new()
+        .x_axis(Axis::new().no_label())
+        .y_axis(Axis::new().percent(true))
+        .layer(
+            Bar::vertical_cols(data::alphabet(), "letter", "frequency").fill(Color::blue()),
         )
-        .mark(
-            rule_x(data::alphabet())
-                .x("letter")
-                .y1(Channel::number(|d| d.num("frequency") * 0.9))
-                .y2(Channel::number(|d| d.num("frequency") * 1.1))
-                .marker("tick"),
+        .layer(
+            Rule::x_col(data::alphabet(), "letter")
+                .y1(|d| d.num("frequency") * 0.9)
+                .y2(|d| d.num("frequency") * 1.1)
+                .marker(Marker::Tick),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
 
 fn e08() -> Plot {
-    Plot::plot()
-        .x(|x| x.no_label().tick_padding(6.).tick_size(0.))
-        .y(|y| y.percent(true))
-        .mark(
-            rule_x(data::alphabet())
-                .x("letter")
-                .y("frequency")
+    Plot::new()
+        .x_axis(Axis::new().no_label().tick_padding(6.).tick_size(0.))
+        .y_axis(Axis::new().percent(true))
+        .layer(
+            Rule::x_col(data::alphabet(), "letter")
+                .y_set_col("frequency")
                 .stroke_width(2.)
-                .marker_end("dot"),
+                .marker_end(Marker::Dot),
         )
 }

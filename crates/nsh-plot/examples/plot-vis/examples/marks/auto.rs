@@ -1,6 +1,6 @@
 //! Auto mark: `marks/auto.md`.
 //!
-//! `Plot.auto(data, {x, y, color})` is `Plot::auto(data, x, y, color)`. The
+//! `Plot.auto(data, {x, y, color})` is `Plot::auto(&data, x, y, color)`. The
 //! options it has no parameter for yet (`mark`, `size`, a `y` reducer or
 //! `zero`, `fx`/`fy`) are noted where an example drops them.
 
@@ -32,7 +32,7 @@ pub fn examples() -> Vec<Example> {
 /// `Plot.auto(penguins, {x: "body_mass_g", y: "flipper_length_mm"}).plot()`
 fn e01() -> Plot {
     Plot::auto(
-        data::penguins(),
+        &data::penguins(),
         Some("body_mass_g"),
         Some("flipper_length_mm"),
         None,
@@ -41,23 +41,23 @@ fn e01() -> Plot {
 
 /// `Plot.auto(aapl, {x: "Date", y: "Close"}).plot()`
 fn e02() -> Plot {
-    Plot::auto(data::aapl(), Some("Date"), Some("Close"), None)
+    Plot::auto(&data::aapl(), Some("Date"), Some("Close"), None)
 }
 
 /// `Plot.auto(olympians, {x: "weight"}).plot()`
 fn e03() -> Plot {
-    Plot::auto(data::olympians(), Some("weight"), None, None)
+    Plot::auto(&data::olympians(), Some("weight"), None, None)
 }
 
 /// `Plot.auto(penguins, {x: "island"}).plot()`
 fn e04() -> Plot {
-    Plot::auto(data::penguins(), Some("island"), None, None)
+    Plot::auto(&data::penguins(), Some("island"), None, None)
 }
 
 /// `Plot.auto(penguins, {x: "body_mass_g", y: {reduce: null}}).plot()`
 fn e05() -> Plot {
     Plot::auto_with(
-        data::penguins(),
+        &data::penguins(),
         AutoOptions {
             x: AutoChannel::field("body_mass_g"),
             y: AutoChannel::default().reduce(None),
@@ -69,7 +69,7 @@ fn e05() -> Plot {
 /// `Plot.auto(olympians, {x: "weight", y: "height", color: "count"}).plot()`
 fn e06() -> Plot {
     Plot::auto(
-        data::olympians(),
+        &data::olympians(),
         Some("weight"),
         Some("height"),
         Some("count"),
@@ -79,7 +79,7 @@ fn e06() -> Plot {
 /// `Plot.auto(olympians, {x: "weight", y: "sex", color: "count"}).plot()`
 fn e07() -> Plot {
     Plot::auto_with(
-        data::olympians(),
+        &data::olympians(),
         AutoOptions {
             x: AutoChannel::field("weight"),
             y: AutoChannel::field("sex"),
@@ -91,13 +91,13 @@ fn e07() -> Plot {
 
 /// `Plot.auto(penguins, {y: "island"}).plot()`
 fn e08() -> Plot {
-    Plot::auto(data::penguins(), None, Some("island"), None)
+    Plot::auto(&data::penguins(), None, Some("island"), None)
 }
 
 /// `Plot.auto(industries, {x: "date", y: "unemployed", color: "industry"}).plot()`
 fn e09() -> Plot {
     Plot::auto(
-        data::bls_industry_unemployment(),
+        &data::bls_industry_unemployment(),
         Some("date"),
         Some("unemployed"),
         Some("industry"),
@@ -108,7 +108,7 @@ fn e09() -> Plot {
 fn e10() -> Plot {
     // `mark: "area"` is not an option yet.
     Plot::auto(
-        data::bls_industry_unemployment(),
+        &data::bls_industry_unemployment(),
         Some("date"),
         Some("unemployed"),
         Some("industry"),
@@ -118,7 +118,7 @@ fn e10() -> Plot {
 /// `Plot.auto(olympians, {x: "date_of_birth", y: {value: "height", reduce: "mean"}, color: "sex", mark: "line"})`
 fn e11() -> Plot {
     Plot::auto_with(
-        data::olympians(),
+        &data::olympians(),
         AutoOptions {
             x: AutoChannel::field("date_of_birth"),
             y: AutoChannel::field("height").reduce(Some(GroupReducer::Mean)),
@@ -127,38 +127,37 @@ fn e11() -> Plot {
             ..AutoOptions::default()
         },
     )
-    .color(|c| c.legend(true))
+    .color_scale(ColorScale::new().legend(true))
 }
 
 /// `Plot.auto(industries, {x: "date", y: {value: "unemployed", zero: true}, color: "industry"}).plot()`
 fn e12() -> Plot {
     // `zero: true` on the y dimension, as the y scale's zero.
     Plot::auto(
-        data::bls_industry_unemployment(),
+        &data::bls_industry_unemployment(),
         Some("date"),
         Some("unemployed"),
         Some("industry"),
     )
-    .y(|y| y.zero(true))
+    .y_axis(Axis::new().zero(true))
 }
 
 /// `Plot.auto(aapl, {x: "Date", y: "Close", size: "Volume"}).plot()`
 fn e13() -> Plot {
     // `size: "Volume"` is not an option yet.
-    Plot::auto(data::aapl(), Some("Date"), Some("Close"), None)
+    Plot::auto(&data::aapl(), Some("Date"), Some("Close"), None)
 }
 
 fn e14() -> Plot {
-    // `fx: "island", fy: "species"`, as the plot's facets.
     Plot::auto(
-        data::penguins(),
+        &data::penguins(),
         Some("body_mass_g"),
         Some("culmen_length_mm"),
         None,
     )
-    .fx("island")
-    .fy("species")
+    .facet_x("island")
+    .facet_y("species")
     .grid(true)
-    .x(|x| x.ticks(5))
+    .x_axis(Axis::new().ticks(5))
     .margin_right(70.)
 }

@@ -114,18 +114,7 @@ pub type TooltipContent = Rc<dyn Fn() -> AnyElement>;
 /// grid, each facet's marks and which facets hold any faceted rows.
 pub(crate) type Prepared = (Grid, Vec<Vec<PreparedMark>>, Vec<bool>);
 
-/// A plot: data, marks and the frame around them.
-///
-/// ```
-/// use nsh_plot::prelude::*;
-///
-/// let data = vec![
-///     Table::empty().with("x", Value::text("a")).with("y", Value::Number(4.)),
-///     Table::empty().with("x", Value::text("b")).with("y", Value::Number(7.)),
-/// ];
-///
-/// let plot = Plot::new(data).dot(|mark| mark.x("x").y("y"));
-/// ```
+/// Internal plot engine backing [`crate::Plot`].
 pub struct Plot {
     data: Dataset,
     marks: Vec<Mark>,

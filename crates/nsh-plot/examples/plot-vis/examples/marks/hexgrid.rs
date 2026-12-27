@@ -7,11 +7,9 @@ pub fn examples() -> Vec<Example> {
 }
 
 fn e01() -> Plot {
-    Plot::plot().mark(hexgrid()).mark(
-        dot(data::penguins())
-            .x("culmen_length_mm")
-            .y("culmen_depth_mm")
-            .fill("currentColor")
-            .hexbin_output("r", GroupReducer::Count),
+    Plot::new().layer(Hexgrid::new()).layer(
+        Scatter::cols(data::penguins(), "culmen_length_mm", "culmen_depth_mm")
+            .fill(Color::Current)
+            .transform(HexbinTransform::new(20.0).r(Reduce::Count)),
     )
 }

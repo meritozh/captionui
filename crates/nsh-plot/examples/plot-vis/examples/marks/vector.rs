@@ -14,92 +14,57 @@ pub fn examples() -> Vec<Example> {
     ]
 }
 
-/// Plot's default `length` scale: linear from zero to the largest value onto
-/// `[0, max]` pixels (12 by default), optionally through a `sqrt`.
-fn length_scale(
-    data: &Dataset,
-    value: impl Fn(&Table) -> f64 + Clone + 'static,
-    max: f64,
-    sqrt: bool,
-) -> impl Fn(&Table) -> f32 + 'static {
-    let warp = move |v: f64| if sqrt { v.abs().sqrt() } else { v.abs() };
-    let top = data
-        .rows()
-        .iter()
-        .map(|d| warp(value(d)))
-        .filter(|v| v.is_finite())
-        .fold(0., f64::max);
-    move |d: &Table| {
-        let v = warp(value(d));
-        if top > 0. && v.is_finite() {
-            (v / top * max) as f32
-        } else {
-            0.
-        }
-    }
-}
-
 fn e01() -> Plot {
     let wind = data::wind();
-    let speed = |d: &Table| d.num("u").hypot(d.num("v"));
-    Plot::plot()
+    let speed = |d: &Row| d.num("u").hypot(d.num("v"));
+    Plot::new()
         .inset(10.)
         .aspect_ratio(1.)
-        .color(|c| c.label("Speed (m/s)").zero(true).legend(true))
-        .mark(
-            vector(wind.clone())
-                .x("longitude")
-                .y("latitude")
-                .rotate(|d: &Table| (d.num("u").atan2(d.num("v")).to_degrees()) as f32)
-                .length(length_scale(&wind, speed, 12., false))
-                .stroke(ColorChannel::number(speed)),
+        .color_scale(ColorScale::new().label("Speed (m/s)").zero(true).legend(true))
+        .layer(
+            Vector::cols(wind, "longitude", "latitude")
+                .length_by(speed)
+                .stroke_by(speed)
+                .rotate_by(|d| d.num("u").atan2(d.num("v")).to_degrees()),
         )
 }
 
-/// Gap: the plot's `length` scale options are not wired to the vector's
-/// length channel, so the `{type: "sqrt", transform: Math.abs}` scale is
-/// applied here.
 fn e02() -> Plot {
     let counties = data::counties_election();
-    let length = |d: &Table| d.num("margin2020") * d.num("votes");
-    Plot::plot()
-        .projection("albers-usa")
-        .mark(geo(data::statemesh()).stroke_width(0.5))
-        .mark(geo(data::nation()))
-        .mark(
-            vector(counties.clone())
-                .centroid()
+    Plot::new()
+        .projection(GeoProjection::albers_usa())
+        .length_scale(NumericScale::sqrt().transform(f64::abs))
+        .layer(Geo::shape(data::statemesh()).stroke_width(0.5))
+        .layer(Geo::shape(data::nation()))
+        .layer(
+            Vector::from_data(counties)
+                .transform(GeoCentroid)
                 .anchor(VectorAnchor::Start)
-                .length(length_scale(&counties, length, 12., true))
-                .stroke(|d: &Table| {
+                .length_by(|d| d.num("margin2020") * d.num("votes"))
+                .rotate_by(|d| if d.num("margin2020") > 0. { 60. } else { -60. })
+                .stroke_fn(|d| {
                     if d.num("margin2020") > 0. {
-                        nsh_plot::css::parse("red").unwrap()
+                        Color::red()
                     } else {
-                        nsh_plot::css::parse("blue").unwrap()
+                        Color::blue()
                     }
-                })
-                .rotate(|d: &Table| if d.num("margin2020") > 0. { 60. } else { -60. }),
+                }),
         )
 }
 
-/// Gap: as above, `length: {range: [0, 200]}` is applied here.
 fn e03() -> Plot {
     let counties = data::counties();
-    Plot::plot()
+    Plot::new()
         .width(688.)
-        .projection("albers-usa")
-        .mark(geo(data::statemesh()).stroke_opacity(0.5))
-        .mark(geo(data::nation()))
-        .mark(
-            spike(counties.clone())
-                .geo_centroid()
-                .length(length_scale(
-                    &counties,
-                    |d| d.num("population"),
-                    200.,
-                    false,
-                ))
-                .stroke("green"),
+        .projection(GeoProjection::albers_usa())
+        .length_scale(NumericScale::new().range(0.0..=200.0))
+        .layer(Geo::shape(data::statemesh()).stroke_opacity(0.5))
+        .layer(Geo::shape(data::nation()))
+        .layer(
+            Spike::from_data(counties)
+                .transform(GeoCentroid)
+                .length_col("population")
+                .stroke(Color::green()),
         )
 }
 
@@ -110,22 +75,15 @@ fn e04() -> Plot {
     let points = crate::data::cached("vector-04 poisson", || {
         Dataset::tuples(poisson([0., 0., 2., 2.], 4000.))
     });
-    Plot::plot()
+    Plot::new()
         .inset(6.)
         .width(1024.)
         .aspect_ratio(1.)
         .no_axes()
-        .mark(
-            vector(points.clone())
-                .x("0")
-                .y("1")
-                .length(length_scale(
-                    &points,
-                    move |d| (noise(d.num("0") + 2., d.num("1")) + 0.5) * 24.,
-                    12.,
-                    false,
-                ))
-                .rotate(move |d: &Table| (noise(d.num("0"), d.num("1")) * 360.) as f32),
+        .layer(
+            Vector::cols(points, "0", "1")
+                .length_by(move |d| ((noise(d.num("0") + 2., d.num("1")) + 0.5) * 24.).abs())
+                .rotate_by(move |d| noise(d.num("0"), d.num("1")) * 360.),
         )
 }
 

@@ -15,106 +15,89 @@ pub fn examples() -> Vec<Example> {
 }
 
 fn e01() -> Plot {
-    Plot::plot()
-        .color(|c| c.legend(true))
-        .mark(
-            voronoi(data::penguins())
-                .x("culmen_depth_mm")
-                .y("culmen_length_mm")
-                .fill("species")
+    Plot::new()
+        .color_scale(ColorScale::new().legend(true))
+        .layer(
+            Voronoi::cols(data::penguins(), "culmen_depth_mm", "culmen_length_mm")
+                .fill_col("species")
                 .fill_opacity(0.2)
-                .stroke("var(--vp-c-bg)"),
+                .stroke(Color::Background),
         )
-        .mark(frame())
-        .mark(
-            dot(data::penguins())
-                .x("culmen_depth_mm")
-                .y("culmen_length_mm")
-                .fill("species"),
+        .layer(Frame::new())
+        .layer(
+            Scatter::cols(data::penguins(), "culmen_depth_mm", "culmen_length_mm")
+                .fill_col("species"),
         )
 }
 
 fn e02() -> Plot {
-    Plot::plot()
-        .mark(
-            voronoi_mesh(data::penguins())
-                .x("culmen_depth_mm")
-                .y("culmen_length_mm"),
-        )
-        .mark(
-            dot(data::penguins())
-                .x("culmen_depth_mm")
-                .y("culmen_length_mm")
-                .fill("species"),
+    Plot::new()
+        .layer(VoronoiMesh::cols(
+            data::penguins(),
+            "culmen_depth_mm",
+            "culmen_length_mm",
+        ))
+        .layer(
+            Scatter::cols(data::penguins(), "culmen_depth_mm", "culmen_length_mm")
+                .fill_col("species"),
         )
 }
 
 fn e03() -> Plot {
-    Plot::plot()
-        .mark(
-            delaunay_mesh(data::penguins())
-                .x("culmen_depth_mm")
-                .y("culmen_length_mm")
-                .z("species")
-                .stroke("species")
+    Plot::new()
+        .layer(
+            DelaunayMesh::cols(data::penguins(), "culmen_depth_mm", "culmen_length_mm")
+                .series_col("species")
+                .stroke_col("species")
                 .stroke_opacity(0.5),
         )
-        .mark(
-            dot(data::penguins())
-                .x("culmen_depth_mm")
-                .y("culmen_length_mm")
-                .fill("species"),
+        .layer(
+            Scatter::cols(data::penguins(), "culmen_depth_mm", "culmen_length_mm")
+                .fill_col("species"),
         )
 }
 
 fn e04() -> Plot {
-    Plot::plot()
-        .mark(
-            hull(data::penguins())
-                .x("culmen_depth_mm")
-                .y("culmen_length_mm")
-                .fill("species")
+    Plot::new()
+        .layer(
+            Hull::cols(data::penguins(), "culmen_depth_mm", "culmen_length_mm")
+                .fill_col("species")
                 .fill_opacity(0.2),
         )
-        .mark(
-            dot(data::penguins())
-                .x("culmen_depth_mm")
-                .y("culmen_length_mm")
-                .stroke("species"),
+        .layer(
+            Scatter::cols(data::penguins(), "culmen_depth_mm", "culmen_length_mm")
+                .stroke_col("species"),
         )
 }
 
 fn e05() -> Plot {
-    Plot::plot().color(|c| c.legend(true)).mark(
-        delaunay_link(data::penguins())
-            .x("culmen_depth_mm")
-            .y("culmen_length_mm")
-            .stroke("body_mass_g")
-            .stroke_width(1.5),
-    )
+    Plot::new()
+        .color_scale(ColorScale::new().legend(true))
+        .layer(
+            DelaunayLink::cols(data::penguins(), "culmen_depth_mm", "culmen_length_mm")
+                .stroke_col("body_mass_g")
+                .stroke_width(1.5),
+        )
 }
 
 fn e06() -> Plot {
-    Plot::plot()
-        .mark(voronoi(data::penguins()).x("body_mass_g").fill("species"))
-        .mark(
-            voronoi_mesh(data::penguins())
-                .x("body_mass_g")
-                .stroke("white")
+    Plot::new()
+        .layer(Voronoi::x_col(data::penguins(), "body_mass_g").fill_col("species"))
+        .layer(
+            VoronoiMesh::x_col(data::penguins(), "body_mass_g")
+                .stroke(Color::WHITE)
                 .stroke_opacity(1.),
         )
 }
 
 fn e07() -> Plot {
-    Plot::plot()
-        .projection("albers")
-        .mark(geo(data::nation()))
-        .mark(
-            dot(data::walmarts())
-                .x("longitude")
-                .y("latitude")
-                .fill("currentColor")
-                .r(1.),
+    Plot::new()
+        .projection(GeoProjection::albers())
+        .layer(Geo::shape(data::nation()))
+        .layer(
+            Scatter::cols(data::walmarts(), "longitude", "latitude")
+                .fill(Color::Current)
+                .radius(1.),
         )
-        .mark(voronoi_mesh(data::walmarts()).x("longitude").y("latitude"))
+        .layer(VoronoiMesh::cols(data::walmarts(), "longitude", "latitude"))
 }

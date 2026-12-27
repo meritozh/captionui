@@ -1,10 +1,8 @@
 //! Facets: `features/facets.md`.
 
 use std::collections::HashMap;
-use std::rc::Rc;
 
 use crate::prelude::*;
-use nsh_plot::table::VALUE;
 
 pub fn examples() -> Vec<Example> {
     vec![
@@ -28,82 +26,65 @@ pub fn examples() -> Vec<Example> {
     ]
 }
 
-/// Plot's mark `sort: {scale: "-by", reduce}`.
-fn sort_by(scale: &str, by: &str, reduce: GroupReducer, reverse: bool) -> DomainSort {
-    DomainSort {
-        scale: scale.to_string().into(),
-        by: by.to_string().into(),
-        reduce,
-        reverse,
-        limit: None,
-    }
-}
-
 fn e01() -> Plot {
-    Plot::plot()
+    Plot::new()
         .height(800.)
         .margin_right(90.)
         .margin_left(110.)
         .grid(true)
-        .x(|x| x.nice(true))
-        .y(|y| y.inset(5.))
-        .color(|c| c.type_name("categorical"))
-        .mark(frame())
-        .mark(
-            dot(data::barley())
-                .x("yield")
-                .y("variety")
-                .fy("site")
-                .stroke("year")
-                .sort_domain_by(sort_by("y", "x", GroupReducer::Median, true))
-                .sort_domain_by(sort_by("fy", "x", GroupReducer::Median, true)),
+        .x_axis(Axis::new().nice(true))
+        .y_axis(Axis::new().inset(5.))
+        .color_scale(ColorScale::typed(ScaleType::Categorical))
+        .layer(Frame::new())
+        .layer(
+            Scatter::cols(data::barley(), "yield", "variety")
+                .facet_y_col("site")
+                .stroke_col("year")
+                .sort_domain(SortDomain::y().by_x().reduce(Reduce::Median).desc())
+                .sort_domain(SortDomain::fy().by_x().reduce(Reduce::Median).desc()),
         )
 }
 
 /// `Plot.groupY({x1: "first", x2: "last", stroke: ([x1, x2]) => x2 - x1})`:
 /// the custom stroke reducer sees each group's yields.
 fn e02() -> Plot {
-    Plot::plot()
+    Plot::new()
         .height(800.)
         .margin_left(110.)
         .margin_right(90.)
         .grid(true)
-        .x(|x| x.nice(true))
-        .y(|y| y.inset(5.))
-        .color(|c| {
-            c.scheme("spectral")
+        .x_axis(Axis::new().nice(true))
+        .y_axis(Axis::new().inset(5.))
+        .color_scale(
+            ColorScale::sequential(Scheme::Spectral)
                 .label("Change in yield")
                 .tick_format("+f")
-                .legend(true)
-        })
-        .mark(frame())
-        .mark(
-            arrow(data::barley())
-                .x("yield")
-                .y("variety")
-                .fy("site")
-                .stroke("yield")
-                // Gap: a stroke field implies `z` even when stroke is a group
-                // output (Plot's maybeSubgroup skips outputs), splitting every
-                // group by yield; `z: null` undoes that.
-                .z(Value::Null)
+                .legend(true),
+        )
+        .layer(Frame::new())
+        .layer(
+            Arrow::from_data(data::barley())
+                .x_col("yield")
+                .y_col("variety")
+                .facet_y_col("site")
+                .stroke_col("yield")
+                .series_none()
                 .stroke_width(2.)
-                .group_y()
-                .group_output("x1", GroupReducer::First)
-                .group_output("x2", GroupReducer::Last)
-                .group_output(
-                    "stroke",
-                    GroupReducer::custom(|values, _| {
-                        let first = values.first().and_then(Value::as_number);
-                        let last = values.last().and_then(Value::as_number);
-                        match (first, last) {
-                            (Some(x1), Some(x2)) => Value::Number(x2 - x1),
-                            _ => Value::Null,
-                        }
-                    }),
+                .transform(
+                    Group::y()
+                        .x1_out(Reduce::First)
+                        .x2_out(Reduce::Last)
+                        .stroke(Reduce::custom(|values, _| {
+                            let first = values.first().and_then(Value::as_number);
+                            let last = values.last().and_then(Value::as_number);
+                            match (first, last) {
+                                (Some(x1), Some(x2)) => Value::Number(x2 - x1),
+                                _ => Value::Null,
+                            }
+                        })),
                 )
-                .sort_domain_by(sort_by("y", "x1", GroupReducer::Median, true))
-                .sort_domain_by(sort_by("fy", "x1", GroupReducer::Median, true)),
+                .sort_domain(SortDomain::y().by_x1().reduce(Reduce::Median).desc())
+                .sort_domain(SortDomain::fy().by_x1().reduce(Reduce::Median).desc()),
         )
 }
 
@@ -116,52 +97,47 @@ fn e03() -> Plot {
             .filter(|d| d.number("height").is_some_and(|h| h != 0.))
             .cloned(),
     );
-    Plot::plot()
-        .fy_scale(|fy| {
-            fy.grid(true)
+    Plot::new()
+        .fy_axis(
+            FacetAxis::new()
+                .grid(true)
                 .tick_format(".1f")
                 .interval(0.1) // 10cm
-                .reverse(true)
-        })
-        .mark(box_x(olympians).x("weight").fy("height"))
+                .reverse(true),
+        )
+        .layer(BoxPlot::horizontal_col(olympians, "weight").facet_y_col("height"))
 }
 
 fn e04() -> Plot {
-    Plot::plot()
+    Plot::new()
         .grid(true)
         .margin_right(60.)
-        .fx_scale(|fx| fx.no_label())
-        .fy_scale(|fy| fy.no_label())
-        .mark(frame())
-        .mark(
-            dot(data::penguins())
-                .x("culmen_length_mm")
-                .y("culmen_depth_mm")
-                .fx("sex")
-                .fy("species"),
+        .fx_axis(FacetAxis::new().no_label())
+        .fy_axis(FacetAxis::new().no_label())
+        .layer(Frame::new())
+        .layer(
+            Scatter::cols(data::penguins(), "culmen_length_mm", "culmen_depth_mm")
+                .facet_x_col("sex")
+                .facet_y_col("species"),
         )
 }
 
 fn e05() -> Plot {
-    Plot::plot()
+    Plot::new()
         .grid(true)
         .margin_right(60.)
-        .fx_scale(|fx| fx.no_label())
-        .fy_scale(|fy| fy.no_label())
-        .mark(frame())
-        .mark(
-            dot(data::penguins())
-                .x("culmen_length_mm")
-                .y("culmen_depth_mm")
-                .fill("#aaa")
-                .r(1.),
+        .fx_axis(FacetAxis::new().no_label())
+        .fy_axis(FacetAxis::new().no_label())
+        .layer(Frame::new())
+        .layer(
+            Scatter::cols(data::penguins(), "culmen_length_mm", "culmen_depth_mm")
+                .fill(Color::hex(0xaaaaaa))
+                .radius(1.),
         )
-        .mark(
-            dot(data::penguins())
-                .x("culmen_length_mm")
-                .y("culmen_depth_mm")
-                .fx("sex")
-                .fy("species"),
+        .layer(
+            Scatter::cols(data::penguins(), "culmen_length_mm", "culmen_depth_mm")
+                .facet_x_col("sex")
+                .facet_y_col("species"),
         )
 }
 
@@ -176,81 +152,68 @@ fn e06() -> Plot {
             keys.push(key);
         }
     }
-    let index: Rc<HashMap<String, usize>> = Rc::new(
-        keys.iter()
-            .enumerate()
-            .map(|(i, k)| (k.clone(), i))
-            .collect(),
-    );
-    let fx = |field: &'static str, index: Rc<HashMap<String, usize>>| {
-        Channel::number(move |d| (index[&*d.value(field).label()] % n) as f64)
-    };
-    let fy = |field: &'static str, index: Rc<HashMap<String, usize>>| {
-        Channel::number(move |d| (index[&*d.value(field).label()] / n) as f64)
-    };
-    Plot::plot()
+    let index: HashMap<String, usize> = keys
+        .iter()
+        .enumerate()
+        .map(|(i, k)| (k.clone(), i))
+        .collect();
+    Plot::new()
         .height(300.)
         .no_axes()
-        .y(|mut y| {
-            y.inset_end = Some(10.);
-            y
-        })
-        .fx_scale(|fx| fx.padding(0.03))
-        .mark(
-            area_y(industries)
-                .x("date")
-                .y("unemployed")
-                .z("industry")
-                .normalize_y(NormalizeBasis::Extent)
-                .fx(fx("industry", index.clone()))
-                .fy(fy("industry", index.clone())),
+        .y_axis(Axis::new().inset_end(10.))
+        .fx_axis(FacetAxis::new().padding(0.03))
+        .layer(
+            Area::vertical_cols(industries, "date", "unemployed")
+                .series_col("industry")
+                .transform(Normalize::y(NormalizeBasis::Extent))
+                .facet_x(|d| (index[&*d.value("industry").label()] % n) as f64)
+                .facet_y(|d| (index[&*d.value("industry").label()] / n) as f64),
         )
-        .mark(
-            text(Dataset::values_of(keys.iter().map(|k| k.as_str())))
-                .text(Channel::identity())
-                .fx(fx(VALUE, index.clone()))
-                .fy(fy(VALUE, index))
+        .layer(
+            Text::from_data(&keys)
+                .text_str(|k| k.as_str())
+                .facet_x(|k| (index[k] % n) as f64)
+                .facet_y(|k| (index[k] / n) as f64)
                 .frame_anchor(FrameAnchor::TopLeft)
                 .dx(6.)
                 .dy(6.),
         )
-        .mark(frame())
+        .layer(Frame::new())
 }
 
 fn e07() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_left(60.)
         .margin_right(60.)
         .grid(true)
-        .y(|y| y.no_label())
-        .fy_scale(|fy| fy.no_label())
-        .color(|c| c.legend(true))
-        .mark(
-            bar_x(data::penguins())
-                .fy("species")
-                .y("island")
-                .fill("sex")
-                .group_y(),
+        .y_axis(Axis::new().no_label())
+        .fy_axis(FacetAxis::new().no_label())
+        .color_scale(ColorScale::new().legend(true))
+        .layer(
+            Bar::horizontal_y_col(data::penguins(), "island")
+                .facet_y_col("species")
+                .fill_col("sex")
+                .transform(Group::y()),
         )
-        .mark(
-            text(["While Chinstrap and Gentoo penguins were each observed on only one island, Adelie penguins were observed on all three islands."])
-                .text(Channel::identity())
-                .fy(Value::text("Adelie"))
+        .layer(
+            Text::annotation("While Chinstrap and Gentoo penguins were each observed on only one island, Adelie penguins were observed on all three islands.")
+                .facet_y_const("Adelie")
                 .frame_anchor(FrameAnchor::TopRight)
                 .line_width(18.)
                 .dx(-6.)
                 .dy(6.),
         )
-        .mark(frame())
+        .layer(Frame::new())
 }
 
 /// `facet: {data: anscombe, x: "series"}`
 fn e08() -> Plot {
-    Plot::new(data::anscombe())
-        .fx("series")
+    Plot::from(data::anscombe())
+        .facet_x("series")
         .grid(true)
         .aspect_ratio(0.5)
-        .mark(frame())
-        .line(|m| m.x("x").y("y"))
-        .dot(|m| m.x("x").y("y"))
+        .layer(Frame::new())
+        .with_layer(|d| Line::cols(d, "x", "y"))
+        .with_layer(|d| Scatter::cols(d, "x", "y"))
+        .into_untyped()
 }

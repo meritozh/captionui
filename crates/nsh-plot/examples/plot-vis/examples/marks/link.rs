@@ -15,42 +15,38 @@ pub fn examples() -> Vec<Example> {
 }
 
 fn e01() -> Plot {
-    Plot::plot()
+    Plot::new()
         .grid(true)
         .inset(10.)
-        .x(|x| x.type_name("log").label("Population"))
-        .y(|y| y.label("Inequality").ticks(4))
-        .color(|c| {
-            c.scheme("BuRd")
+        .x_axis(Axis::log().label("Population"))
+        .y_axis(Axis::new().label("Inequality").ticks(4))
+        .color_scale(
+            ColorScale::new()
+                .scheme(Scheme::BuRd)
                 .label("Change in inequality from 1980 to 2015")
                 .legend(true)
-                .tick_format("+f")
-        })
-        .mark(
-            link(data::metros())
-                .x1("POP_1980")
-                .y1("R90_10_1980")
-                .x2("POP_2015")
-                .y2("R90_10_2015")
-                .stroke(ColorChannel::number(|d| {
-                    d.num("R90_10_2015") - d.num("R90_10_1980")
-                }))
-                .marker_end("arrow"),
+                .tick_format("+f"),
         )
-        .mark(
-            text(data::metros())
+        .layer(
+            Link::cols(
+                data::metros(),
+                "POP_1980",
+                "R90_10_1980",
+                "POP_2015",
+                "R90_10_2015",
+            )
+            .stroke_by(|d| d.num("R90_10_2015") - d.num("R90_10_1980"))
+            .marker_end(Marker::Arrow),
+        )
+        .layer(
+            Text::cols(data::metros(), "POP_2015", "R90_10_2015", "nyt_display")
                 .filter(|d| d.number("highlight").is_some_and(|h| h != 0.))
-                .x("POP_2015")
-                .y("R90_10_2015")
-                .text("nyt_display")
-                .fill("currentColor")
-                .stroke("var(--vp-c-bg)")
+                .fill(Color::Current)
+                .stroke(Color::Background)
                 .dy(-8.),
         )
 }
 
-/// `Plot.treeLink` and `Plot.treeNode` are not separate transforms here: the
-/// `tree` mark draws the same links, nodes and labels in one.
 /// ```js
 /// Plot.plot({axis: null, height: 120, inset: 20, insetRight: 120, marks: [
 ///   Plot.link(gods, Plot.treeLink({stroke: "node:internal"})),
@@ -72,87 +68,88 @@ fn e02() -> Plot {
             .map(Value::text),
         )
     };
-    Plot::plot()
+    Plot::new()
         .no_axes()
         .height(120.)
         .inset(20.)
         .inset_right(120.)
-        .mark(
-            link(gods())
-                .tree_link(TreeSpec::default())
-                .stroke("node:internal"),
+        .layer(
+            Link::from_data(gods())
+                .transform(TreeLink::new(TreeSpec::default()))
+                .stroke_col("node:internal"),
         )
-        .mark(
-            dot(gods())
-                .tree_node(TreeSpec::default())
-                .fill("node:internal"),
+        .layer(
+            Scatter::from_data(gods())
+                .transform(TreeNode::new(TreeSpec::default()))
+                .fill_col("node:internal"),
         )
-        .mark(
-            text(gods())
-                .tree_node(TreeSpec::default())
-                .text(Channel::Field("node:name".into()))
-                .text_stroke("var(--vp-c-bg)")
-                .fill("currentColor")
+        .layer(
+            Text::from_data(gods())
+                .transform(TreeNode::new(TreeSpec::default()))
+                .text_col("node:name")
+                .halo(Color::Background, 3.0)
+                .fill(Color::Current)
                 .dx(6.),
         )
 }
 
 fn e03() -> Plot {
-    let xy = |mark: LinkMark| {
-        mark.x1(Value::Number(-122.4194))
-            .y1(Value::Number(37.7749))
-            .x2(Value::Number(2.3522))
-            .y2(Value::Number(48.8566))
+    let sf_to_paris = || {
+        Link::new(
+            [()],
+            |_| -122.4194,
+            |_| 37.7749,
+            |_| 2.3522,
+            |_| 48.8566,
+        )
     };
-    Plot::plot()
+    Plot::new()
         .projection("equal-earth")
-        .mark(geo(nsh_plot::geo::sphere()))
-        .mark(geo(data::land()).fill("currentColor").fill_opacity(0.3))
-        .mark(xy(link(Dataset::length(1))
-            .curve(Curve::Linear)
-            .stroke("red")))
-        .mark(xy(link(Dataset::length(1))
-            .marker_start("dot")
-            .marker_end("arrow")
-            .stroke_width(1.5)))
+        .layer(Geo::sphere())
+        .layer(Geo::shape(data::land()).fill(Color::Current).fill_opacity(0.3))
+        .layer(sf_to_paris().curve(Curve::Linear).stroke(Color::red()))
+        .layer(
+            sf_to_paris()
+                .marker_start(Marker::Dot)
+                .marker_end(Marker::Arrow)
+                .stroke_width(1.5),
+        )
 }
 
 fn e04() -> Plot {
-    let ks = || Dataset::values_of([0.6, 0.7, 0.8, 0.9, 1.]);
-    let k = |d: &Table| d.num(nsh_plot::table::VALUE);
-    Plot::plot()
+    let ks = [0.6, 0.7, 0.8, 0.9, 1.];
+    Plot::new()
         .aspect_ratio(1.)
         .margin_right(40.)
-        .x(|x| {
-            x.label("Median annual income (men, thousands)")
-                .transform(|d| d / 1000.)
-        })
-        .y(|y| {
-            y.label("Median annual income (women, thousands)")
-                .transform(|d| d / 1000.)
-        })
-        .mark(
-            link(ks())
-                .x1(Value::Number(0.))
-                .y1(Value::Number(0.))
-                .x2(Value::Number(102000.))
-                .y2(Channel::number(move |d| 102000. * k(d)))
-                .opacity(move |d: &Table| if k(d) == 1. { 1. } else { 0.2 }),
+        .x_axis(
+            Axis::new()
+                .label("Median annual income (men, thousands)")
+                .transform(|d| d / 1000.),
         )
-        .mark(
-            text(ks())
-                .x(Value::Number(102000.))
-                .y(Channel::number(move |d| 102000. * k(d)))
-                .text(move |d: &Table| {
-                    let k = k(d);
-                    Value::text(if k == 1. {
+        .y_axis(
+            Axis::new()
+                .label("Median annual income (women, thousands)")
+                .transform(|d| d / 1000.),
+        )
+        .layer(
+            Link::new(ks, |_| 0., |_| 0., |_| 102000., |&k| 102000. * k)
+                .opacity_fn(|&k| if k == 1. { 1. } else { 0.2 }),
+        )
+        .layer(
+            Text::new(
+                ks,
+                |_| 102000.,
+                |&k| 102000. * k,
+                |&k| {
+                    if k == 1. {
                         "Equal".to_string()
                     } else {
                         format!("{:+.0}%", (k - 1.) * 100.)
-                    })
-                })
-                .text_anchor(TextAnchor::Start)
-                .dx(6.),
+                    }
+                },
+            )
+            .anchor(TextAnchor::Start)
+            .dx(6.),
         )
-        .mark(dot(data::income_gender()).x("m").y("f"))
+        .layer(Scatter::cols(data::income_gender(), "m", "f"))
 }

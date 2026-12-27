@@ -5,7 +5,6 @@
 //! which is what Plot's `lineY` with an `x` draws.
 
 use crate::prelude::*;
-use nsh_plot::{Anchor, Mapper, WindowReducer};
 
 pub fn examples() -> Vec<Example> {
     vec![
@@ -17,33 +16,29 @@ pub fn examples() -> Vec<Example> {
 
 /// `Plot.lineY({length: 600}, Plot.mapY("cumsum", {y: d3.randomNormal()}))`
 fn e01() -> Plot {
-    Plot::plot().mark(rule_y([0.])).mark(
-        line_y(data::normal_samples(600, "y", 42))
+    Plot::new().layer(Rule::y(0.)).layer(
+        Line::y_data(data::normal_samples(600, "y", 42))
             // Plot's `y: d3.randomNormal()` is a function, so the axis has
             // no label.
-            .y(Channel::number(|d| d.num("y")))
-            .map_y(Mapper::Cumsum),
+            .y_by(|d| d.num("y"))
+            .transform(Map::y(Mapper::Cumsum)),
     )
 }
 
 /// Each day's volume quantile, raw and smoothed with `Plot.windowY(30, …)`:
 /// `Plot.mapY("quantile", {x: "Date", y: "Volume"})`.
 fn e02() -> Plot {
-    Plot::plot()
-        .mark(rule_y([0., 1.]))
-        .mark(
-            line(data::aapl())
-                .x("Date")
-                .y("Volume")
-                .map_y(Mapper::Quantile)
+    Plot::new()
+        .layer(Rule::y_values([0., 1.]))
+        .layer(
+            Line::cols(data::aapl(), "Date", "Volume")
+                .transform(Map::y(Mapper::Quantile))
                 .stroke_opacity(0.2),
         )
-        .mark(
-            line(data::aapl())
-                .x("Date")
-                .y("Volume")
-                .map_y(Mapper::Quantile)
-                .window(30, WindowReducer::Mean, Anchor::Middle),
+        .layer(
+            Line::cols(data::aapl(), "Date", "Volume")
+                .transform(Map::y(Mapper::Quantile))
+                .transform(Window::new(30).mean().anchor(Anchor::Middle)),
         )
 }
 
@@ -51,22 +46,18 @@ fn e02() -> Plot {
 /// with the docs' default `n` of 20 and `k` of 2.
 fn e03() -> Plot {
     let (n, k) = (20usize, 2.);
-    Plot::plot()
-        .y(|y| y.grid(true))
-        .mark(
-            area_y(data::aapl())
-                .x("Date")
-                .y("Close")
-                .map_channel("y1", Mapper::bollinger(n, -k))
-                .map_channel("y2", Mapper::bollinger(n, k))
+    Plot::new()
+        .y_axis(Axis::new().grid(true))
+        .layer(
+            Area::vertical_cols(data::aapl(), "Date", "Close")
+                .transform(Map::channel("y1", Mapper::bollinger(n, -k)))
+                .transform(Map::channel("y2", Mapper::bollinger(n, k)))
                 .fill_opacity(0.2),
         )
-        .mark(
-            line(data::aapl())
-                .x("Date")
-                .y("Close")
-                .map_channel("y", Mapper::bollinger(n, 0.))
-                .stroke("blue"),
+        .layer(
+            Line::cols(data::aapl(), "Date", "Close")
+                .transform(Map::channel("y", Mapper::bollinger(n, 0.)))
+                .stroke(Color::blue()),
         )
-        .mark(line(data::aapl()).x("Date").y("Close").stroke_width(1.))
+        .layer(Line::cols(data::aapl(), "Date", "Close").stroke_width(1.))
 }

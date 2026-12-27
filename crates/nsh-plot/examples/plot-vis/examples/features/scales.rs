@@ -4,7 +4,6 @@ use chrono::NaiveDate;
 
 use crate::prelude::*;
 use nsh_plot::schemes;
-use nsh_plot::{Anchor, NumberChannel, WindowReducer};
 
 pub fn examples() -> Vec<Example> {
     let builds: [fn() -> Plot; 36] = [
@@ -49,240 +48,229 @@ fn range(n: usize) -> Dataset {
 
 /// `Plot.lineY(gistemp, {x: "Date", y: "Anomaly"}).plot()`
 fn e01() -> Plot {
-    line_y(data::gistemp()).x("Date").y("Anomaly").plot()
+    Line::y_cols(data::gistemp(), "Date", "Anomaly").into_plot()
 }
 
 /// `Plot.ruleX(gistemp, {x: "Date", stroke: "Anomaly"}).plot()`
 fn e02() -> Plot {
-    rule_x(data::gistemp()).x("Date").stroke("Anomaly").plot()
+    Rule::x_col(data::gistemp(), "Date")
+        .stroke_col("Anomaly")
+        .into_plot()
 }
 
 fn e03() -> Plot {
-    Plot::plot()
-        .mark(rule_y([0.]))
-        .mark(line_y(data::goog()).x("Date").y("Close").stroke("red"))
-        .mark(line_y(data::aapl()).x("Date").y("Close").stroke("blue"))
+    Plot::new()
+        .rule_y(0.)
+        .layer(Line::y_cols(data::goog(), "Date", "Close").stroke(Color::red()))
+        .layer(Line::y_cols(data::aapl(), "Date", "Close").stroke(Color::blue()))
 }
 
 /// `Plot.plot({x: {domain: [0, 100], grid: true}})`
 fn e04() -> Plot {
-    Plot::plot().x(|x| x.domain([0., 100.]).grid(true))
+    Plot::new().x_axis(Axis::new().domain(0.0..=100.0).grid(true))
 }
 
 /// `Plot.plot({x: {domain: [100, 0], grid: true}})`
 fn e05() -> Plot {
-    Plot::plot().x(|x| x.domain([100., 0.]).grid(true))
+    Plot::new().x_axis(Axis::new().domain(100.0..=0.0).grid(true))
 }
 
 /// `Plot.plot({x: {domain: [0, 100], reverse: true, grid: true}})`
 fn e06() -> Plot {
-    Plot::plot().x(|x| x.domain([0., 100.]).reverse(true).grid(true))
+    Plot::new().x_axis(Axis::new().domain(0.0..=100.0).reverse(true).grid(true))
 }
 
 /// `Plot.plot({x: {domain: [new Date("2021-01-01"), new Date("2022-01-01")], grid: true}})`
 fn e07() -> Plot {
-    Plot::plot().x(|x| x.domain([date(2021, 1, 1), date(2022, 1, 1)]).grid(true))
+    Plot::new().x_axis(Axis::new().domain([date(2021, 1, 1), date(2022, 1, 1)]).grid(true))
 }
 
 /// `Plot.plot({x: {type: "utc", domain: [1609459200000, 1640995200000], grid: true}})`
 fn e08() -> Plot {
-    Plot::plot().x(|x| {
-        x.type_name("utc")
+    Plot::new().x_axis(
+        Axis::utc()
             .domain([
                 Value::date_from_millis(1_609_459_200_000),
                 Value::date_from_millis(1_640_995_200_000),
             ])
-            .grid(true)
-    })
+            .grid(true),
+    )
 }
 
 /// `new Date(2021, 0, 1)` is local time in the docs; here it is UTC.
 fn e09() -> Plot {
-    Plot::plot().x(|x| {
-        x.type_name("time")
+    Plot::new().x_axis(
+        Axis::utc()
             .domain([date(2021, 1, 1), date(2022, 1, 1)])
-            .grid(true)
-    })
+            .grid(true),
+    )
 }
 
 /// `Plot.plot({x: {domain: [1992, 2003], grid: true}})`
 fn e10() -> Plot {
-    Plot::plot().x(|x| x.domain([1992., 2003.]).grid(true))
+    Plot::new().x_axis(Axis::new().domain(1992.0..=2003.0).grid(true))
 }
 
 /// `Plot.plot({x: {type: "log", domain: [1e0, 1e5], grid: true}})`
 fn e11() -> Plot {
-    Plot::plot().x(|x| x.type_name("log").domain([1e0, 1e5]).grid(true))
+    Plot::new().x_axis(Axis::log().domain(1e0..=1e5).grid(true))
 }
 
 /// `Plot.plot({x: {type: "log", domain: [1e0, 1e5], tickFormat: ",", grid: true}})`
 fn e12() -> Plot {
-    Plot::plot().x(|x| {
-        x.type_name("log")
-            .domain([1e0, 1e5])
-            .tick_format(",")
-            .grid(true)
-    })
+    Plot::new().x_axis(Axis::log().domain(1e0..=1e5).tick_format(",").grid(true))
 }
 
 /// `Plot.plot({x: {type: "log", base: 2, domain: [1e0, 1e4], ticks: 20, grid: true}})`
 fn e13() -> Plot {
-    Plot::plot().x(|x| {
-        x.type_name("log")
+    Plot::new().x_axis(
+        Axis::log()
             .base(2.)
-            .domain([1e0, 1e4])
+            .domain(1e0..=1e4)
             .ticks(20)
-            .grid(true)
-    })
+            .grid(true),
+    )
 }
 
 /// `Plot.plot({x: {type: "symlog", domain: [-10, 10], grid: true}})`
 fn e14() -> Plot {
-    Plot::plot().x(|x| x.type_name("symlog").domain([-10., 10.]).grid(true))
+    Plot::new().x_axis(Axis::symlog().domain(-10.0..=10.0).grid(true))
 }
 
 /// `Plot.plot({x: {type: "sqrt", domain: [0, 100], grid: true}})`
 fn e15() -> Plot {
-    Plot::plot().x(|x| x.type_name("sqrt").domain([0., 100.]).grid(true))
+    Plot::new().x_axis(Axis::sqrt().domain(0.0..=100.0).grid(true))
 }
 
 /// `Plot.plot({x: {type: "pow", exponent: 1 / 3, domain: [0, 100], grid: true}})`
 fn e16() -> Plot {
-    Plot::plot().x(|x| {
-        x.type_name("pow")
-            .exponent(1. / 3.)
-            .domain([0., 100.])
-            .grid(true)
-    })
+    Plot::new().x_axis(Axis::pow(1. / 3.).domain(0.0..=100.0).grid(true))
 }
 
 /// `Plot.plot({x: {type: "point", domain: "ABCDEFGHIJ", grid: true}})`
 fn e17() -> Plot {
-    Plot::plot().x(|x| x.type_name("point").domain(letters()).grid(true))
+    Plot::new().x_axis(Axis::point().domain(letters()).grid(true))
 }
 
 fn e18() -> Plot {
-    cell(letters())
-        .x(Channel::identity())
-        .stroke("currentColor")
+    Cell::from_data(Dataset::values_of(letters()))
+        .x_identity()
+        .stroke(Color::Current)
         .stroke_opacity(0.1)
-        .plot()
-        .x(|x| x.type_name("band").domain(letters()))
+        .into_plot()
+        .x_axis(Axis::band().domain(letters()))
 }
 
 /// The page's sliders start at `padding: 0.1` and `align: 0.5`.
 fn e19() -> Plot {
     let (padding, align) = (0.1, 0.5);
-    Plot::plot()
+    Plot::new()
         .grid(true)
         .margin_top(0.5)
-        .x(|x| x.padding(padding).align(align).round(false))
-        .mark(frame().stroke_opacity(0.3))
-        .mark(
-            tick_x(letters())
-                .x(Channel::identity())
-                .stroke("currentColor"),
-        )
+        .x_axis(Axis::new().padding(padding).align(align).round(false))
+        .layer(Frame::new().stroke_opacity(0.3))
+        .layer(Tick::x_values(letters()).x_identity().stroke(Color::Current))
 }
 
 fn e20() -> Plot {
     let (padding, align) = (0.1, 0.5);
-    Plot::plot()
+    Plot::new()
         .grid(true)
         .margin_top(0.5)
-        .x(|x| x.padding(padding).align(align).round(false))
-        .mark(frame().stroke_opacity(0.3))
-        .mark(
-            cell(letters())
-                .x(Channel::identity())
-                .stroke("currentColor"),
+        .x_axis(Axis::new().padding(padding).align(align).round(false))
+        .layer(Frame::new().stroke_opacity(0.3))
+        .layer(
+            Cell::from_data(Dataset::values_of(letters()))
+                .x_identity()
+                .stroke(Color::Current),
         )
 }
 
 /// `Plot.plot({x: {type: "band", domain: d3.range(1992, 2003), grid: true}})`
 fn e21() -> Plot {
-    Plot::plot().x(|x| {
-        x.type_name("band")
-            .domain((1992..2003).map(|y| y as f64))
-            .grid(true)
-    })
+    Plot::new().x_axis(
+        Axis::band()
+            .domain_iter((1992..2003).map(|y| y as f64))
+            .grid(true),
+    )
 }
 
 /// A ramp of `d3.range(40)` through the color scale.
 fn ramp(plot: Plot) -> Plot {
-    plot.no_axes().padding(0.).mark(
-        cell(range(40))
-            .x(Channel::identity())
-            .fill(ColorChannel::value(|d| d.value(nsh_plot::table::VALUE)))
+    plot.no_axes().padding(0.).layer(
+        Cell::from_data(range(40))
+            .x_identity()
+            .fill_identity()
             .inset(-0.5),
     )
 }
 
 /// The page's sequential scheme control starts at `turbo`.
 fn e22() -> Plot {
-    ramp(Plot::plot().color(|c| c.scheme("turbo")))
+    ramp(Plot::new().color_scale(ColorScale::sequential(Scheme::Turbo)))
 }
 
 /// The page's interpolator control starts at `rgb`: a linear ramp from
 /// steelblue to orange (d3's default interpolation is RGB).
 fn e23() -> Plot {
-    ramp(Plot::plot().color(|c| c.type_name("linear").colors(["steelblue", "orange"])))
+    ramp(
+        Plot::new().color_scale(
+            ColorScale::linear().colors([Color::steel_blue(), Color::orange()]),
+        ),
+    )
 }
 
 /// The page's diverging scheme control starts at `rdbu`.
 fn e24() -> Plot {
-    ramp(Plot::plot().color(|c| c.type_name("linear").scheme("rdbu")))
+    ramp(Plot::new().color_scale(ColorScale::linear().scheme(Scheme::RdBu)))
 }
 
 fn e25() -> Plot {
-    Plot::plot()
+    Plot::new()
         .grid(true)
-        .color(|c| c.type_name("diverging").scheme("BuRd"))
-        .mark(rule_y([0.]))
-        .mark(
-            dot(data::gistemp())
-                .x("Date")
-                .y("Anomaly")
-                .stroke("Anomaly"),
-        )
+        .color_scale(ColorScale::diverging(Scheme::BuRd))
+        .rule_y(0.)
+        .layer(Scatter::cols(data::gistemp(), "Date", "Anomaly").stroke_col("Anomaly"))
 }
 
 /// The page's ordinal scheme control starts at `Observable10`.
 fn e26() -> Plot {
-    Plot::plot()
-        .color(|c| c.type_name("ordinal").scheme("Observable10"))
-        .mark(
-            cell(letters())
-                .x(Channel::identity())
-                .fill(ColorChannel::value(|d| d.value(nsh_plot::table::VALUE))),
+    Plot::new()
+        .color_scale(ColorScale::ordinal(Scheme::Observable10))
+        .layer(
+            Cell::from_data(Dataset::values_of(letters()))
+                .x_identity()
+                .fill_identity(),
         )
 }
 
 /// The page's radius slider starts at 8.
 fn e27() -> Plot {
     let radius = 8.;
-    Plot::plot().r(|r| r.range([0., radius])).mark(
-        dot(Dataset::values_of((1..11).map(|i| i as f64)))
-            .x(Channel::identity())
-            .r(NumberChannel::scaled(|d| d.num(nsh_plot::table::VALUE)))
-            .fill("currentColor"),
-    )
+    Plot::new()
+        .radius_scale(NumericScale::new().range(0.0..=radius))
+        .layer(
+            Scatter::from_data(Dataset::values_of((1..11).map(|i| i as f64)))
+                .x_identity()
+                .radius_identity()
+                .fill(Color::Current),
+        )
 }
 
 /// `y: {transform: (f) => (f - 32) * (5 / 9)}` converts °F to °C.
 fn e28() -> Plot {
-    Plot::plot()
-        .y(|y| {
-            y.grid(true)
+    Plot::new()
+        .y_axis(
+            Axis::new()
+                .grid(true)
                 .label("Temperature (°C)")
-                .transform(|f| (f - 32.) * (5. / 9.))
-        })
-        .mark(rule_y([32.]))
-        .mark(line_y(data::sftemp()).x("date").y("high").window(
-            7,
-            WindowReducer::Mean,
-            Anchor::Middle,
-        ))
+                .transform(|f| (f - 32.) * (5. / 9.)),
+        )
+        .rule_y(32.)
+        .layer(
+            Line::y_cols(data::sftemp(), "date", "high")
+                .transform(Window::new(7).mean().anchor(Anchor::Middle)),
+        )
 }
 
 /// Color each bin by its x midpoint and show its share of all observations.
@@ -295,25 +283,26 @@ fn e29() -> Plot {
         .collect();
     let edges = nsh_plot::transform::BinEdges::of(&anomalies, Thresholds::Auto)
         .expect("GISTEMP contains finite anomalies");
-    let midpoint = GroupReducer::custom(move |values, _| {
+    let midpoint = Reduce::custom(move |values, _| {
         let Some(x) = values.first().and_then(Value::as_number) else {
             return Value::Null;
         };
         let (lo, hi) = edges.bounds(edges.slot(x));
         Value::Number((lo + hi) / 2.)
     });
-    Plot::plot()
-        .y(|y| y.percent(true))
-        .color(|c| c.scheme("BuRd"))
-        .mark(
-            rect_y(data)
-                .x("Anomaly")
-                .fill("Anomaly")
-                .bin(Thresholds::Auto)
-                .bin_output("y", GroupReducer::Proportion)
-                .bin_output("fill", midpoint),
+    Plot::new()
+        .y_axis(Axis::new().percent(true))
+        .color_scale(ColorScale::sequential(Scheme::BuRd))
+        .layer(
+            Rect::vertical_col(data, "Anomaly")
+                .fill_col("Anomaly")
+                .transform(
+                    Bin::new(Thresholds::Auto)
+                        .y(Reduce::Proportion)
+                        .fill(midpoint),
+                ),
         )
-        .mark(rule_y([0.]))
+        .rule_y(0.)
 }
 
 /// The page's `intervaled` toggle starts on.
@@ -321,27 +310,25 @@ fn e30() -> Plot {
     let intervaled = true;
     let aapl = data::aapl();
     let last40 = Dataset::new(aapl.rows()[aapl.len().saturating_sub(40)..].to_vec());
-    Plot::plot()
+    let mut x_axis = Axis::new().tick_rotate(-90.).no_label();
+    if intervaled {
+        x_axis = x_axis.interval(Interval::Day);
+    }
+    Plot::new()
         .margin_bottom(80.)
-        .x(|x| {
-            let x = x.tick_rotate(-90.).no_label();
-            if intervaled {
-                x.interval(Interval::Day)
-            } else {
-                x
-            }
-        })
-        .y(|y| {
-            y.transform(|d| d / 1e6)
-                .label("Daily trade volume (millions)")
-        })
-        .mark(bar_y(last40).x("Date").y("Volume"))
-        .mark(rule_y([0.]))
+        .x_axis(x_axis)
+        .y_axis(
+            Axis::new()
+                .transform(|d| d / 1e6)
+                .label("Daily trade volume (millions)"),
+        )
+        .layer(Bar::vertical_cols(last40, "Date", "Volume"))
+        .rule_y(0.)
 }
 
 /// `Plot.plot({x: {domain: [new Date("1880-01-01"), new Date("2016-11-01")]}})`
 fn e31() -> Plot {
-    Plot::plot().x(|x| x.domain([date(1880, 1, 1), date(2016, 11, 1)]))
+    Plot::new().x_axis(Axis::new().domain([date(1880, 1, 1), date(2016, 11, 1)]))
 }
 
 /// A d3 interpolator, from the library's sampled scheme stops.
@@ -379,15 +366,15 @@ fn swatches(rows: Vec<(f64, String, String)>) -> Dataset {
 
 /// The swatch figure the scheme tables share; Plot draws them 322 wide.
 fn swatch_plot(rows: Vec<(f64, String, String)>, height: f32, inset: f32) -> Plot {
-    Plot::plot()
+    Plot::new()
         .height(height)
         .margin(0.)
         .margin_right(70.)
         .padding(0.)
-        .x(|x| x.no_axis())
-        .y(|y| y.axis(AxisAnchor::Right).tick_size(0.))
-        .color(|c| c.type_name("identity"))
-        .mark(cell(swatches(rows)).fill("2").inset(inset))
+        .x_axis(Axis::new().hidden())
+        .y_axis(Axis::new().anchor(AxisAnchor::Right).tick_size(0.))
+        .color_scale(ColorScale::identity())
+        .layer(Cell::from_data(swatches(rows)).fill_col("2").inset(inset))
 }
 
 /// Continuous schemes sampled at `d3.ticks(0, 1, n)`; `reverse` reads the
@@ -498,9 +485,11 @@ fn e35() -> Plot {
 /// "orange", "pear"]}})`, passed to the plot as its color options: there is
 /// no standalone scale object, so the options are given directly.
 fn e36() -> Plot {
-    cell_x(["apple", "apple", "orange", "pear", "orange"])
-        .plot()
-        .color(|c| c.scheme("Tableau10").domain(["apple", "orange", "pear"]))
+    Cell::x_values(["apple", "apple", "orange", "pear", "orange"])
+        .into_plot()
+        .color_scale(
+            ColorScale::sequential(Scheme::Tableau10).domain(["apple", "orange", "pear"]),
+        )
 }
 
 #[test]

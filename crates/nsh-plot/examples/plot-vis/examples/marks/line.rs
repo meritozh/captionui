@@ -1,7 +1,6 @@
 //! Line mark: `marks/line.md`.
 
 use crate::prelude::*;
-use nsh_plot::transform::{Anchor, WindowReducer};
 
 pub fn examples() -> Vec<Example> {
     vec![
@@ -53,7 +52,7 @@ fn beagle() -> Dataset {
         let lon = row.first()?.parse::<f64>().ok()?;
         let lat = row.get(1)?.parse::<f64>().ok()?;
         Some(
-            Table::empty()
+            Row::empty()
                 .with("0", lon)
                 .with("1", lat)
                 .with("i", i as f64),
@@ -76,17 +75,15 @@ fn shuffled(data: Dataset, seed: u64) -> Dataset {
 }
 
 /// The month of a row's `Date`, from zero: `d.Date.getUTCMonth()`.
-fn month(d: &Table) -> u32 {
+fn month(d: &Row) -> u32 {
     d.date("Date").map_or(0, |date| date.month0())
 }
 
 /// `Plot.line(aapl, {x: "Date", y: "Close"}).plot({y: {grid: true}})`
 fn e01() -> Plot {
-    line(data::aapl())
-        .x("Date")
-        .y("Close")
-        .plot()
-        .y(|y| y.grid(true))
+    Line::cols(data::aapl(), "Date", "Close")
+        .into_plot()
+        .y_axis(Axis::new().grid(true))
 }
 
 /// `Plot.line(aapl.map((d) => [d.Date, d.Close])).plot()`
@@ -96,7 +93,7 @@ fn e02() -> Plot {
         .iter()
         .map(|d| [d.value("Date"), d.value("Close")])
         .collect::<Vec<_>>();
-    line(Dataset::tuples(pairs)).plot()
+    Line::from_data(Dataset::tuples(pairs)).into_plot()
 }
 
 /// `Plot.lineY(d3.cumsum({length: 600}, d3.randomNormal())).plot()`
@@ -109,226 +106,203 @@ fn e03() -> Plot {
             sum
         })
         .collect();
-    line_y(walk).plot()
+    Line::from_values(walk).into_plot()
 }
 
 /// `Plot.lineY(d3.shuffle(aapl.slice()), {x: "Date", y: "Close"}).plot() // 🌶️`
 fn e04() -> Plot {
-    line_y(shuffled(data::aapl(), 42))
-        .x("Date")
-        .y("Close")
-        .plot()
+    Line::y_cols(shuffled(data::aapl(), 42), "Date", "Close").into_plot()
 }
 
 /// `Plot.lineY(d3.shuffle(aapl.slice()), {x: "Date", y: "Close", sort: "Date"}).plot()`
 fn e05() -> Plot {
-    line_y(shuffled(data::aapl(), 42))
-        .x("Date")
-        .y("Close")
-        .sort("Date", false)
-        .plot()
+    Line::y_cols(shuffled(data::aapl(), 42), "Date", "Close")
+        .sort_col("Date")
+        .into_plot()
 }
 
 fn e06() -> Plot {
-    Plot::plot()
-        .x(|x| x.label("Distance from stage start (km)"))
-        .y(|y| y.label("Elevation (m)").grid(true))
-        .mark(rule_y([0.]))
-        .mark(line(data::tdf()).x("distance").y("elevation"))
+    Plot::new()
+        .x_axis(Axis::new().label("Distance from stage start (km)"))
+        .y_axis(Axis::new().label("Elevation (m)").grid(true))
+        .layer(Rule::y(0.))
+        .layer(Line::cols(data::tdf(), "distance", "elevation"))
 }
 
 fn e07() -> Plot {
-    Plot::plot()
+    Plot::new()
         .inset(10.)
         .grid(true)
-        .x(|x| x.label("Miles driven (per person-year)"))
-        .y(|y| y.label("Cost of gasoline ($ per gallon)"))
-        .mark(
-            line(data::driving())
-                .x("miles")
-                .y("gas")
+        .x_axis(Axis::new().label("Miles driven (per person-year)"))
+        .y_axis(Axis::new().label("Cost of gasoline ($ per gallon)"))
+        .layer(
+            Line::cols(data::driving(), "miles", "gas")
                 .curve(Curve::CatmullRom)
-                .marker("true"),
+                .marker(Marker::CircleFill),
         )
-        .mark(
-            text(data::driving())
+        .layer(
+            Text::from_data(data::driving())
                 .filter(|d| d.num("year") as i64 % 5 == 0)
-                .x("miles")
-                .y("gas")
-                .text(|d: &Table| Value::text(format!("{}", d.num("year"))))
+                .x_col("miles")
+                .y_col("gas")
+                .text_by(|d| format!("{}", d.num("year")))
                 .dy(-8.),
         )
 }
 
 fn e08() -> Plot {
-    Plot::plot()
-        .y(|y| y.grid(true).label("Unemployment (%)"))
-        .mark(rule_y([0.]))
-        .mark(
-            line(data::bls_metro_unemployment())
-                .x("date")
-                .y("unemployment")
-                .z("division"),
+    Plot::new()
+        .y_axis(Axis::new().grid(true).label("Unemployment (%)"))
+        .layer(Rule::y(0.))
+        .layer(
+            Line::cols(data::bls_metro_unemployment(), "date", "unemployment")
+                .series_col("division"),
         )
 }
 
 fn e09() -> Plot {
-    Plot::plot()
-        .y(|y| {
-            y.type_name("log")
+    Plot::new()
+        .y_axis(
+            Axis::log()
                 .grid(true)
                 .label("Change in price (%)")
                 .tick_format(|v: &Value| {
                     let x = v.as_number().unwrap_or(1.);
                     format!("{:+}", ((x - 1.) * 100.).round() as i64)
-                })
-        })
-        .mark(rule_y([1.]))
-        .mark(
-            line(stocks())
-                .x("Date")
-                .y("Close")
-                .stroke("Symbol")
-                .normalize_y(NormalizeBasis::First),
+                }),
         )
-        .mark(
-            text(stocks())
-                .x("Date")
-                .y("Close")
-                .z("Symbol")
-                .text("Symbol")
-                .text_anchor(TextAnchor::Start)
+        .layer(Rule::y(1.))
+        .layer(
+            Line::cols(stocks(), "Date", "Close")
+                .stroke_col("Symbol")
+                .transform(Normalize::y(NormalizeBasis::First)),
+        )
+        .layer(
+            Text::cols(stocks(), "Date", "Close", "Symbol")
+                .series_col("Symbol")
+                .anchor(TextAnchor::Start)
                 .dx(3.)
-                .normalize_y(NormalizeBasis::First)
-                .select(Selector::Last, Some("Symbol")),
+                .transform(Normalize::y(NormalizeBasis::First))
+                .transform(Select::last().by("Symbol")),
         )
 }
 
 fn e10() -> Plot {
-    Plot::plot()
-        .x(|x| x.no_label())
-        .y(|y| y.grid(true).label("Unemployment (%)"))
-        .mark(rule_y([0.]))
-        .mark(
-            line(data::bls_metro_unemployment())
-                .x("date")
-                .y("unemployment")
-                .z("division")
-                .stroke("unemployment"),
+    Plot::new()
+        .x_axis(Axis::new().no_label())
+        .y_axis(Axis::new().grid(true).label("Unemployment (%)"))
+        .layer(Rule::y(0.))
+        .layer(
+            Line::cols(data::bls_metro_unemployment(), "date", "unemployment")
+                .series_col("division")
+                .stroke_col("unemployment"),
         )
 }
 
 /// `Plot.lineY(aapl, {x: "Date", y: "Close", stroke: "Close"}).plot({y: {grid: true}})`
 fn e11() -> Plot {
-    line_y(data::aapl())
-        .x("Date")
-        .y("Close")
-        .stroke("Close")
-        .plot()
-        .y(|y| y.grid(true))
+    Line::y_cols(data::aapl(), "Date", "Close")
+        .stroke_col("Close")
+        .into_plot()
+        .y_axis(Axis::new().grid(true))
 }
 
 fn e12() -> Plot {
-    let michigan = |d: &Table| d.text("division").is_some_and(|s| s.contains(", MI "));
+    let michigan = |d: &Row| d.text("division").is_some_and(|s| s.contains(", MI "));
     // `sort: {channel: "stroke"}`: draw the highlighted (true) series last.
     let mut rows = data::bls_metro_unemployment().rows().to_vec();
     rows.sort_by_key(|d| michigan(d));
-    Plot::plot()
-        .y(|y| y.grid(true).label("Unemployment (%)"))
-        .color(|c| c.domain([false, true]).colors(["#ccc", "red"]))
-        .mark(rule_y([0.]))
-        .mark(
-            line(Dataset::new(rows))
-                .x("date")
-                .y("unemployment")
-                .z("division")
-                .stroke(ColorChannel::value(move |d| Value::boolean(michigan(d)))),
+    Plot::new()
+        .y_axis(Axis::new().grid(true).label("Unemployment (%)"))
+        .color_scale(
+            ColorScale::new()
+                .domain([false, true])
+                .colors([Color::hex(0xcccccc), Color::red()]),
+        )
+        .layer(Rule::y(0.))
+        .layer(
+            Line::cols(Dataset::new(rows), "date", "unemployment")
+                .series_col("division")
+                .stroke_by(move |d| michigan(d)),
         )
 }
 
 fn e13() -> Plot {
-    Plot::plot()
-        .y(|y| y.grid(true).label("Temperature (°F)"))
-        .mark(
-            line(data::sftemp())
-                .x("date")
-                .y("low")
-                .stroke("#4e79a7")
-                .window(14, WindowReducer::Mean, Anchor::Middle),
+    Plot::new()
+        .y_axis(Axis::new().grid(true).label("Temperature (°F)"))
+        .layer(
+            Line::cols(data::sftemp(), "date", "low")
+                .stroke(Color::hex(0x4e79a7))
+                .transform(Window::new(14).mean().anchor(Anchor::Middle)),
         )
-        .mark(
-            line(data::sftemp())
-                .x("date")
-                .y("high")
-                .stroke("#e15759")
-                .window(14, WindowReducer::Mean, Anchor::Middle),
+        .layer(
+            Line::cols(data::sftemp(), "date", "high")
+                .stroke(Color::hex(0xe15759))
+                .transform(Window::new(14).mean().anchor(Anchor::Middle)),
         )
-        .mark(rule_y([32.])) // freezing
+        .layer(Rule::y(32.)) // freezing
 }
 
 fn e14() -> Plot {
-    Plot::plot()
-        .y(|y| y.grid(true))
-        .mark(line_y(data::aapl()).x("Date").y(Channel::number(|d| {
+    Plot::new().y_axis(Axis::new().grid(true)).layer(
+        Line::y_x_col(data::aapl(), "Date").y_by(|d| {
             if month(d) < 3 {
                 f64::NAN
             } else {
                 d.num("Close")
             }
-        })))
+        }),
+    )
 }
 
 fn e15() -> Plot {
-    Plot::plot()
-        .y(|y| y.grid(true))
-        .mark(
-            line_y(data::aapl())
+    Plot::new()
+        .y_axis(Axis::new().grid(true))
+        .layer(
+            Line::y_cols(data::aapl(), "Date", "Close")
                 .filter(|d| month(d) >= 3)
-                .x("Date")
-                .y("Close")
                 .stroke_opacity(0.3),
         )
-        .mark(line_y(data::aapl()).x("Date").y(Channel::number(|d| {
+        .layer(Line::y_x_col(data::aapl(), "Date").y_by(|d| {
             if month(d) < 3 {
                 f64::NAN
             } else {
                 d.num("Close")
             }
-        })))
+        }))
 }
 
 fn e16() -> Plot {
     let (stateage, ages) = data::stateage();
-    Plot::plot()
-        .x(|x| {
-            x.domain(ages) // in age order
+    Plot::new()
+        .x_axis(
+            Axis::new()
+                .domain(ages) // in age order
                 .label("Age range (years)")
                 .label_anchor(LabelAnchor::End)
-                .label_arrow(true)
-        })
-        .y(|y| y.label("Population (%)").percent(true).grid(true))
-        .mark(rule_y([0.]))
-        .mark(
-            line(stateage)
-                .x("age")
-                .y("population")
-                .z("state")
+                .label_arrow(true),
+        )
+        .y_axis(Axis::new().label("Population (%)").percent(true).grid(true))
+        .layer(Rule::y(0.))
+        .layer(
+            Line::cols(stateage, "age", "population")
+                .series_col("state")
                 .stroke_width(1.)
-                .normalize_y(NormalizeBasis::Sum),
+                .transform(Normalize::y(NormalizeBasis::Sum)),
         )
 }
 
 fn e17() -> Plot {
-    Plot::plot()
+    Plot::new()
         .projection("equirectangular")
-        .mark(geo(data::land())) // MultiPolygon
-        .mark(line(beagle()).stroke("red")) // [[lon, lat], …]
-        .mark(geo(Geometry::Point([-0.13, 51.5])).fill("red")) // London
+        .layer(Geo::shape(data::land())) // MultiPolygon
+        .layer(Line::from_data(beagle()).stroke(Color::red())) // [[lon, lat], …]
+        .layer(Geo::shape(Geometry::Point([-0.13, 51.5])).fill(Color::red())) // London
 }
 
 fn e18() -> Plot {
-    Plot::plot()
+    Plot::new()
         .projection("equirectangular")
-        .mark(geo(data::land()))
-        .mark(line(beagle()).stroke(ColorChannel::number(|d| d.num("i"))))
+        .layer(Geo::shape(data::land()))
+        .layer(Line::from_data(beagle()).stroke_col("i"))
 }

@@ -4,7 +4,6 @@
 //! `dot` with `dodgeY` is a `dotX` here and `dodgeX` a `dotY`.
 
 use crate::prelude::*;
-use nsh_plot::{Dodge, DodgeAnchor};
 
 pub fn examples() -> Vec<Example> {
     vec![
@@ -58,188 +57,161 @@ fn ipos() -> Dataset {
 /// Plot's `dodgeY` defaults: dots of radius 3, a padding of 1, packed up
 /// from the bottom, which is the high end of the y axis's pixels.
 fn dodge_y() -> Dodge {
-    Dodge {
-        anchor: DodgeAnchor::End,
-        ..Dodge::default()
-    }
+    Dodge::y(DodgeAnchor::End)
 }
 
 /// `Plot.dotX(cars, Plot.dodgeY({x: "weight (lb)", title: "name", fill: "currentColor"}))`
 fn e01() -> Plot {
-    Plot::plot().height(160.).mark(
-        dot_x(data::cars())
-            .x("weight (lb)")
-            .tip_title("name")
-            .fill("currentColor")
-            .dodge(dodge_y()),
+    Plot::new().height(160.).layer(
+        Scatter::x_col(data::cars(), "weight (lb)")
+            .tip_title_col("name")
+            .fill(Color::Current)
+            .transform(dodge_y()),
     )
 }
 
 /// `Plot.rectY(cars, Plot.binX({y: "count"}, {x: "weight (lb)"}))`
 fn e02() -> Plot {
-    Plot::plot()
+    Plot::new()
         .height(180.)
-        .mark(
-            rect_y(data::cars())
-                .x("weight (lb)")
-                .bin_output("y", GroupReducer::Count),
+        .layer(
+            Rect::vertical_col(data::cars(), "weight (lb)")
+                .transform(Bin::auto().y(Reduce::Count)),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
 
 /// `Plot.dot(penguins, Plot.dodgeX("middle", {fx: "species", y: "body_mass_g", fill: "sex"}))`
 fn e03() -> Plot {
-    Plot::plot()
-        .y(|y| y.grid(true))
-        .color(|c| c.legend(true))
-        .mark(
-            dot_y(data::penguins())
-                .fx("species")
-                .y("body_mass_g")
-                .fill("sex")
-                .dodge(Dodge {
-                    anchor: DodgeAnchor::Middle,
-                    ..Dodge::default()
-                }),
+    Plot::new()
+        .y_axis(Axis::new().grid(true))
+        .color_scale(ColorScale::new().legend(true))
+        .layer(
+            Scatter::y_col(data::penguins(), "body_mass_g")
+                .facet_x_col("species")
+                .fill_col("sex")
+                .transform(Dodge::x(DodgeAnchor::Middle)),
         )
 }
 
 /// `Plot.dotX(cars, {x: "weight (lb)"}).plot()`
 fn e04() -> Plot {
-    dot_x(data::cars()).x("weight (lb)").plot()
+    Scatter::x_col(data::cars(), "weight (lb)").into_plot()
 }
 
 /// `Plot.ruleX(cars, {x: "weight (lb)"}).plot()`
 fn e05() -> Plot {
-    rule_x(data::cars()).x("weight (lb)").plot()
+    Rule::x_col(data::cars(), "weight (lb)").into_plot()
 }
 
 /// `Plot.dot(cars, Plot.dodgeY(anchor, {x: "weight (lb)", fill: "currentColor"}))`,
 /// with the docs' default `anchor` of `"middle"`.
 fn e06() -> Plot {
-    Plot::plot().height(180.).mark(
-        dot_x(data::cars())
-            .x("weight (lb)")
-            .fill("currentColor")
-            .dodge(Dodge {
-                anchor: DodgeAnchor::Middle,
-                ..dodge_y()
-            }),
+    Plot::new().height(180.).layer(
+        Scatter::x_col(data::cars(), "weight (lb)")
+            .fill(Color::Current)
+            .transform(Dodge::y(DodgeAnchor::Middle)),
     )
 }
 
 /// `Plot.dot(cars, Plot.dodgeY({x: "weight (lb)", r, fill: "currentColor"}))`,
 /// with the docs' default `r` of 3.
 fn e07() -> Plot {
-    Plot::plot().height(180.).mark(
-        dot_x(data::cars())
-            .x("weight (lb)")
-            .r(3.)
-            .fill("currentColor")
-            .dodge(Dodge {
-                radius: 3.,
-                ..dodge_y()
-            }),
+    Plot::new().height(180.).layer(
+        Scatter::x_col(data::cars(), "weight (lb)")
+            .radius(3.)
+            .fill(Color::Current)
+            .transform(dodge_y().radius(3.)),
     )
 }
 
 /// `Plot.dot(cars, Plot.dodgeY({x: "weight (lb)", padding, fill: "currentColor"}))`,
 /// with the docs' default `padding` of 2.
 fn e08() -> Plot {
-    Plot::plot().height(180.).mark(
-        dot_x(data::cars())
-            .x("weight (lb)")
-            .fill("currentColor")
-            .dodge(Dodge {
-                padding: 2.,
-                ..dodge_y()
-            }),
+    Plot::new().height(180.).layer(
+        Scatter::x_col(data::cars(), "weight (lb)")
+            .fill(Color::Current)
+            .transform(dodge_y().padding(2.)),
     )
 }
 
 fn e09() -> Plot {
     // Pack the identical rows in both layers. Filtering before the
     // dodge would give the labels a different pile and radius scale.
-    Plot::plot()
+    Plot::new()
         .height(790.)
         .inset_right(10.)
-        .mark(
-            dot_x(ipos())
-                .x("date")
-                .r("rMVOP")
-                .tip_title(|d: &Table| {
-                    Value::text(format!(
-                        "{}\n{:.1}B",
-                        d.value("NAME").label(),
-                        d.num("rMVOP") / 1e3
-                    ))
+        .layer(
+            Scatter::x_col(ipos(), "date")
+                .radius_col("rMVOP")
+                .tip_title(|d| {
+                    format!("{}\n{:.1}B", d.value("NAME").label(), d.num("rMVOP") / 1e3)
                 })
-                .fill("currentColor")
-                .dodge(dodge_y()),
+                .fill(Color::Current)
+                .transform(dodge_y()),
         )
-        .mark(
-            text_x(ipos())
-                .x("date")
-                .r("rMVOP")
-                .text(|d: &Table| {
+        .layer(
+            Text::x_data(ipos())
+                .x_col("date")
+                .radius_col("rMVOP")
+                .text_by(|d| {
                     if d.num("rMVOP") > 5e3 {
                         Value::text(format!("{:.0}", d.num("rMVOP") / 1e3))
                     } else {
                         Value::Null
                     }
                 })
-                .fill("var(--vp-c-bg)")
-                .dodge(dodge_y()),
+                .fill(Color::Background)
+                .transform(dodge_y()),
         )
 }
 
 fn e10() -> Plot {
-    Plot::plot()
+    Plot::new()
         .height(790.)
         .inset_right(10.)
-        .mark(
-            text_x(ipos())
-                .x("date")
-                .r("rMVOP")
-                .text(|d: &Table| Value::text(format!("{:.1}", d.num("rMVOP") / 1e3)))
-                .font_size_channel(|d: &Table| ((d.num("rMVOP") / 1e3).cbrt() * 6.).min(22.) as f32)
-                .tip_title("NAME")
-                .dodge(dodge_y()),
+        .layer(
+            Text::x_data(ipos())
+                .x_col("date")
+                .radius_col("rMVOP")
+                .text_by(|d| format!("{:.1}", d.num("rMVOP") / 1e3))
+                .font_size_by(|d| ((d.num("rMVOP") / 1e3).cbrt() * 6.).min(22.) as f32)
+                .tip_title_col("NAME")
+                .transform(dodge_y()),
         )
 }
 
 /// `Plot.dotX(cars, Plot.dodgeY({x: "weight (lb)", …, sort: "weight (lb)"}))`
 fn e11() -> Plot {
-    Plot::plot().height(180.).mark(
-        dot_x(data::cars())
-            .x("weight (lb)")
-            .tip_title("name")
-            .fill("currentColor")
-            .sort("weight (lb)", false)
-            .dodge(dodge_y()),
+    Plot::new().height(180.).layer(
+        Scatter::x_col(data::cars(), "weight (lb)")
+            .tip_title_col("name")
+            .fill(Color::Current)
+            .sort_col("weight (lb)")
+            .transform(dodge_y()),
     )
 }
 
 /// `Plot.dotX(cars, Plot.dodgeY({…, sort: "weight (lb)", reverse: true}))`
 fn e12() -> Plot {
-    Plot::plot().height(180.).mark(
-        dot_x(data::cars())
-            .x("weight (lb)")
-            .tip_title("name")
-            .fill("currentColor")
-            .sort("weight (lb)", false)
+    Plot::new().height(180.).layer(
+        Scatter::x_col(data::cars(), "weight (lb)")
+            .tip_title_col("name")
+            .fill(Color::Current)
+            .sort_col("weight (lb)")
             .reverse()
-            .dodge(dodge_y()),
+            .transform(dodge_y()),
     )
 }
 
 #[test]
 fn short_frames_preserve_requested_dodge_padding() {
     use nsh_core::prelude::{Bounds, point, px, size};
-    let plot = Plot::plot().mark(dot_x([1., 1.]).r(3.).dodge(Dodge {
-        padding: 2.,
-        ..dodge_y()
-    }));
+    let plot = Plot::new().layer(
+        Scatter::x_values([1., 1.])
+            .radius(3.)
+            .transform(dodge_y().padding(2.)),
+    );
     let dump = plot.debug_dump_frame(Bounds::new(point(px(0.), px(0.)), size(px(640.), px(40.))));
     let offsets: Vec<f32> = dump
         .lines()

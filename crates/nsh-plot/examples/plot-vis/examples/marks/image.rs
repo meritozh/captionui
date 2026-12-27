@@ -1,7 +1,6 @@
 //! Image mark <VersionBadge version="0.3.0" />: `marks/image.md`.
 
 use crate::prelude::*;
-use nsh_plot::{Dodge, DodgeAnchor};
 
 pub fn examples() -> Vec<Example> {
     vec![
@@ -23,7 +22,7 @@ pub fn examples() -> Vec<Example> {
 /// each row instead so the native gallery and offline tests see the same PNGs.
 /// The URI channel assumes square pixels in a square box, so apply the 3:4
 /// portrait's top-aligned slice (or transparent meet gutters) before encoding.
-fn portraits(slice: bool) -> ImageMark {
+fn portraits(slice: bool) -> Dataset {
     let rows = data::us_president_favorability();
     let avatars = rows.rows().iter().enumerate().map(|(i, row)| {
         let hue = |step: usize| (60 + (i * step) % 160) as u8;
@@ -43,89 +42,101 @@ fn portraits(slice: bool) -> ImageMark {
                 pixels.extend(pixel);
             }
         }
-        let avatar = nsh_plot::image_from_rgba(side as u32, side as u32, pixels);
+        let avatar = image_from_rgba(side as u32, side as u32, pixels);
         row.clone().with("avatar", Value::text(avatar.uri.clone()))
     });
-    image(Dataset::new(avatars)).src("avatar")
+    Dataset::new(avatars)
 }
 
 /// A column of the favorability table as a number.
-fn pct(d: &Table, field: &str) -> f64 {
+fn pct(d: &Row, field: &str) -> f64 {
     d.number(field).unwrap_or(f64::NAN)
 }
 
 fn e01() -> Plot {
-    Plot::plot()
+    Plot::new()
         .inset(20.)
-        .x(|x| x.label("First inauguration date"))
-        .y(|y| y.grid(true).label("Net favorability (%)").tick_format("+f"))
-        .mark(rule_y([0.]))
-        .mark(
-            portraits(false)
-                .x("First Inauguration Date")
-                .y(Channel::number(|d| {
+        .x_axis(Axis::new().label("First inauguration date"))
+        .y_axis(
+            Axis::new()
+                .grid(true)
+                .label("Net favorability (%)")
+                .tick_format("+f"),
+        )
+        .layer(Rule::y(0.))
+        .layer(
+            Image::new(
+                portraits(false),
+                |d| d.value("First Inauguration Date"),
+                |d| {
                     pct(d, "Very Favorable %") + pct(d, "Somewhat Favorable %")
                         - pct(d, "Very Unfavorable %")
                         - pct(d, "Somewhat Unfavorable %")
-                }))
-                .width(40.)
-                .tip_title("Name"),
+                },
+            )
+            .src_col("avatar")
+            .width(40.)
+            .tip_title_col("Name"),
         )
 }
 
 fn e02() -> Plot {
-    Plot::plot()
+    Plot::new()
         .inset_top(4.)
-        .x(|x| x.inset(20.).label("First inauguration date"))
-        .y(|y| y.grid(true).label("Any opinion (%)").tick_format("+f"))
-        .mark(rule_y([0.]))
-        .mark(
-            portraits(true)
-                .x("First Inauguration Date")
-                .y(Channel::number(|d| {
+        .x_axis(Axis::new().inset(20.).label("First inauguration date"))
+        .y_axis(
+            Axis::new()
+                .grid(true)
+                .label("Any opinion (%)")
+                .tick_format("+f"),
+        )
+        .layer(Rule::y(0.))
+        .layer(
+            Image::new(
+                portraits(true),
+                |d| d.value("First Inauguration Date"),
+                |d| {
                     pct(d, "Very Favorable %")
                         + pct(d, "Somewhat Favorable %")
                         + pct(d, "Very Unfavorable %")
                         + pct(d, "Somewhat Unfavorable %")
-                }))
-                .r(20.)
-                .preserve_aspect_ratio("xMidYMin slice")
-                .tip_title("Name"),
+                },
+            )
+            .src_col("avatar")
+            .radius(20.)
+            .preserve_aspect_ratio("xMidYMin slice")
+            .tip_title_col("Name"),
         )
 }
 
 fn e03() -> Plot {
-    Plot::plot().inset(20.).height(280.).mark(
-        portraits(true)
-            .x("First Inauguration Date")
-            .r(20.)
+    Plot::new().inset(20.).height(280.).layer(
+        Image::from_data(portraits(true))
+            .x_col("First Inauguration Date")
+            .src_col("avatar")
+            .radius(20.)
             .preserve_aspect_ratio("xMidYMin slice")
-            .dodge(Dodge {
-                anchor: DodgeAnchor::End,
-                radius: 20.,
-                padding: 1.,
-            })
-            .tip_title("Name"),
+            .transform(Dodge::y(DodgeAnchor::End).radius(20.).padding(1.))
+            .tip_title_col("Name"),
     )
 }
 
 fn e04() -> Plot {
-    Plot::plot()
+    Plot::new()
         .aspect_ratio(1.)
         .grid(true)
-        .x(|x| x.label("Favorable opinion (%)"))
-        .y(|y| y.label("Unfavorable opinion (%)"))
-        .mark(rule_y([0.]))
-        .mark(rule_x([0.]))
-        .mark(
-            portraits(false)
-                .x(Channel::number(|d| {
-                    pct(d, "Very Favorable %") + pct(d, "Somewhat Favorable %")
-                }))
-                .y(Channel::number(|d| {
-                    pct(d, "Very Unfavorable %") + pct(d, "Somewhat Unfavorable %")
-                }))
-                .tip_title("Name"),
+        .x_axis(Axis::new().label("Favorable opinion (%)"))
+        .y_axis(Axis::new().label("Unfavorable opinion (%)"))
+        .layer(Rule::y(0.))
+        .layer(Rule::x(0.))
+        .layer(
+            Image::new(
+                portraits(false),
+                |d| pct(d, "Very Favorable %") + pct(d, "Somewhat Favorable %"),
+                |d| pct(d, "Very Unfavorable %") + pct(d, "Somewhat Unfavorable %"),
+            )
+            .src_col("avatar")
+            .tip_title_col("Name"),
         )
 }
 
@@ -133,16 +144,14 @@ fn e05() -> Plot {
     // `style: {padding: "10px", color: "black", background:
     // "url(../sea-ice.jpg)", backgroundSize: "cover"}` has no port: the plot
     // has no background image.
-    Plot::plot()
+    Plot::new()
         .margin(30.)
         .inset(10.)
         .grid(true)
-        .mark(frame())
-        .mark(
-            dot(data::penguins())
-                .x("culmen_length_mm")
-                .y("culmen_depth_mm")
-                .fill("white")
-                .stroke("black"),
+        .layer(Frame::new())
+        .layer(
+            Scatter::cols(data::penguins(), "culmen_length_mm", "culmen_depth_mm")
+                .fill(Color::WHITE)
+                .stroke(Color::BLACK),
         )
 }

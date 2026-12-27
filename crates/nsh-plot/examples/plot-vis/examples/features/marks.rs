@@ -1,7 +1,6 @@
 //! Marks: `features/marks.md`.
 
 use crate::prelude::*;
-use nsh_plot::css;
 
 pub fn examples() -> Vec<Example> {
     let builds: [fn() -> Plot; 24] = [
@@ -28,7 +27,7 @@ fn linedata() -> Dataset {
         (3., 2., "B"),
     ];
     Dataset::new(rows.into_iter().map(|(hour, value, sensor)| {
-        Table::empty()
+        Row::empty()
             .with("hour", Value::Number(hour))
             .with("value", Value::Number(value))
             .with("sensor", Value::text(sensor))
@@ -46,7 +45,7 @@ fn timeseries() -> Dataset {
         (2020., 7794.798739),
     ];
     Dataset::new(rows.into_iter().map(|(year, population)| {
-        Table::empty()
+        Row::empty()
             .with("year", Value::Number(year))
             .with("population", Value::Number(population))
     }))
@@ -54,203 +53,179 @@ fn timeseries() -> Dataset {
 
 /// `Plot.dot(gistemp, {x: "Date", y: "Anomaly"}).plot()`
 fn e01() -> Plot {
-    dot(data::gistemp()).x("Date").y("Anomaly").plot()
+    Scatter::cols(data::gistemp(), "Date", "Anomaly").into_plot()
 }
 
 /// `Plot.lineY(gistemp, {x: "Date", y: "Anomaly"}).plot()`
 fn e02() -> Plot {
-    line_y(data::gistemp()).x("Date").y("Anomaly").plot()
+    Line::y_cols(data::gistemp(), "Date", "Anomaly").into_plot()
 }
 
 /// `Plot.barX(alphabet, {x: "frequency", y: "letter"}).plot()`
 fn e03() -> Plot {
-    bar_x(data::alphabet()).x("frequency").y("letter").plot()
+    Bar::horizontal_cols(data::alphabet(), "frequency", "letter").into_plot()
 }
 
 fn e04() -> Plot {
-    Plot::plot()
-        .mark(rule_y([0.]))
-        .mark(area_y(data::aapl()).x("Date").y("Close").fill_opacity(0.2))
-        .mark(line_y(data::aapl()).x("Date").y("Close"))
+    Plot::new()
+        .rule_y(0.)
+        .layer(Area::vertical_cols(data::aapl(), "Date", "Close").fill_opacity(0.2))
+        .layer(Line::y_cols(data::aapl(), "Date", "Close"))
 }
 
 /// `[goog, aapl].map((stock) => Plot.lineY(stock, {x: "Date", y: "Close"}))`
 fn e05() -> Plot {
     [data::goog(), data::aapl()]
         .into_iter()
-        .fold(Plot::plot(), |plot, stock| {
-            plot.mark(line_y(stock).x("Date").y("Close"))
+        .fold(Plot::new(), |plot, stock| {
+            plot.layer(Line::y_cols(stock, "Date", "Close"))
         })
 }
 
 /// The SVG gradient is rotated 90 degrees and sized to each bar.
 fn e06() -> Plot {
-    let stops = [(0.15, "purple"), (0.75, "red"), (1., "gold")]
-        .map(|(offset, name)| (offset, css::parse(name).expect("CSS gradient color")));
-    Plot::plot()
-        .mark(
-            bar_y(data::alphabet())
-                .x("letter")
-                .y("frequency")
-                .vertical_gradient(stops),
+    let stops = [
+        (0.15, Color::purple()),
+        (0.75, Color::red()),
+        (1., Color::gold()),
+    ];
+    Plot::new()
+        .layer(
+            Bar::vertical_cols(data::alphabet(), "letter", "frequency").vertical_gradient(stops),
         )
-        .mark(rule_y([0.]))
+        .rule_y(0.)
 }
 
 /// The page's `area` toggle starts on.
 fn e07() -> Plot {
     let area = true;
-    let mut plot = Plot::plot().mark(rule_y([0.]));
-    if area {
-        plot = plot.mark(area_y(data::aapl()).x("Date").y("Close").fill_opacity(0.2));
-    }
-    plot.mark(line_y(data::aapl()).x("Date").y("Close"))
+    Plot::new()
+        .rule_y(0.)
+        .layer_opt(
+            area.then(|| Area::vertical_cols(data::aapl(), "Date", "Close").fill_opacity(0.2)),
+        )
+        .layer(Line::y_cols(data::aapl(), "Date", "Close"))
 }
 
 fn e08() -> Plot {
-    Plot::plot()
-        .y(|y| y.type_name("log").domain([30., 300.]).grid(true))
-        .mark(line_y(data::aapl()).x("Date").y("Close"))
+    Plot::new()
+        .y_axis(Axis::log().domain(30.0..=300.0).grid(true))
+        .layer(Line::y_cols(data::aapl(), "Date", "Close"))
 }
 
 /// `Plot.dot(aapl, {x: "Date", y: "Close"}).plot()`
 fn e09() -> Plot {
-    dot(data::aapl()).x("Date").y("Close").plot()
+    Scatter::cols(data::aapl(), "Date", "Close").into_plot()
 }
 
 /// `Plot.lineY(aapl, {x: "Date", y: "Close"}).plot()`
 fn e10() -> Plot {
-    line_y(data::aapl()).x("Date").y("Close").plot()
+    Line::y_cols(data::aapl(), "Date", "Close").into_plot()
 }
 
 /// `Plot.lineY(bls, {x: "date", y: "unemployment", z: "division"}).plot()`
 fn e11() -> Plot {
-    line_y(data::bls_metro_unemployment())
-        .x("date")
-        .y("unemployment")
-        .z("division")
-        .plot()
+    Line::y_cols(data::bls_metro_unemployment(), "date", "unemployment")
+        .series_col("division")
+        .into_plot()
 }
 
 /// `Plot.lineY(linedata, {x: "hour", y: "value", stroke: "sensor"}).plot()`
 fn e12() -> Plot {
-    line_y(linedata())
-        .x("hour")
-        .y("value")
-        .stroke("sensor")
-        .plot()
+    Line::y_cols(linedata(), "hour", "value")
+        .stroke_col("sensor")
+        .into_plot()
 }
 
 fn e13() -> Plot {
-    line_y(linedata())
-        .x(|d: &Table| d.value("hour"))
-        .y(|d: &Table| d.value("value"))
-        .stroke(ColorChannel::value(|d| d.value("sensor")))
-        .plot()
+    Line::y(linedata(), |d| d.value("hour"), |d| d.value("value"))
+        .stroke_by(|d| d.value("sensor"))
+        .into_plot()
 }
 
 /// `Plot.lineY(["please", "don’t", "do", "this"]).plot()`
 fn e14() -> Plot {
-    line_y(["please", "don’t", "do", "this"]).plot()
+    Line::from_values(["please", "don’t", "do", "this"]).into_plot()
 }
 
 fn e15() -> Plot {
-    bar_y(timeseries())
-        .x("year")
-        .y("population")
-        .plot()
-        .x(|x| x.tick_format(""))
+    Bar::vertical_cols(timeseries(), "year", "population")
+        .into_plot()
+        .x_axis(Axis::new().tick_format(""))
 }
 
 fn e16() -> Plot {
-    rect_y(timeseries())
-        .x("year")
-        .y("population")
+    Rect::vertical_cols(timeseries(), "year", "population")
         .interval(Interval::Step(1.))
-        .plot()
-        .x(|x| x.tick_format(""))
+        .into_plot()
+        .x_axis(Axis::new().tick_format(""))
 }
 
 fn e17() -> Plot {
-    bar_y(timeseries())
-        .x("year")
-        .y("population")
-        .plot()
-        .x(|x| x.tick_format("").interval(1.))
+    Bar::vertical_cols(timeseries(), "year", "population")
+        .into_plot()
+        .x_axis(Axis::new().tick_format("").interval(1.))
 }
 
 /// `Plot.dot(gistemp, {x: "Date", y: "Anomaly", fill: "red"}).plot()`
 fn e18() -> Plot {
-    dot(data::gistemp())
-        .x("Date")
-        .y("Anomaly")
-        .fill("red")
-        .plot()
+    Scatter::cols(data::gistemp(), "Date", "Anomaly")
+        .fill(Color::red())
+        .into_plot()
 }
 
 /// `Plot.lineY(gistemp.map((d) => d.Anomaly)).plot()`
 fn e19() -> Plot {
-    line_y(Dataset::values_of(data::gistemp().values("Anomaly"))).plot()
+    Line::from_values(data::gistemp().values("Anomaly")).into_plot()
 }
 
 fn e20() -> Plot {
-    bar_x(timeseries())
-        .x("population")
-        .y("year")
-        .fill("purple")
-        .plot()
-        .y(|y| y.no_label().tick_format(""))
+    Bar::horizontal_cols(timeseries(), "population", "year")
+        .fill(Color::purple())
+        .into_plot()
+        .y_axis(Axis::new().no_label().tick_format(""))
 }
 
 fn e21() -> Plot {
-    bar_x(timeseries())
-        .x("population")
-        .y("year")
-        .fill("year")
-        .plot()
-        .y(|y| y.no_label().tick_format(""))
+    Bar::horizontal_cols(timeseries(), "population", "year")
+        .fill_col("year")
+        .into_plot()
+        .y_axis(Axis::new().no_label().tick_format(""))
 }
 
 fn e22() -> Plot {
-    bar_x(timeseries())
-        .x("population")
-        .y("year")
-        .fill(ColorChannel::number(|d| d.num("year")))
-        .plot()
-        .y(|y| y.no_label().tick_format(""))
+    Bar::horizontal_cols(timeseries(), "population", "year")
+        .fill_by(|d| d.num("year"))
+        .into_plot()
+        .y_axis(Axis::new().no_label().tick_format(""))
 }
 
 /// `fill: (d) => d.year & 1 ? "red" : "currentColor"`
 fn e23() -> Plot {
-    let red = css::parse("red").expect("red is a color");
-    bar_x(timeseries())
-        .x("population")
-        .y("year")
-        .fill(move |d: &Table| {
+    Bar::horizontal_cols(timeseries(), "population", "year")
+        .fill_fn(|d| {
             if d.num("year") as i64 & 1 == 1 {
-                red
+                Color::red()
             } else {
-                nsh_plot::Hsla::black()
+                Color::BLACK
             }
         })
-        .plot()
-        .y(|y| y.no_label().tick_format(""))
+        .into_plot()
+        .y_axis(Axis::new().no_label().tick_format(""))
 }
 
 fn e24() -> Plot {
-    bar_x(timeseries())
-        .x("population")
-        .y("year")
-        .fill(ColorChannel::value(|d| {
-            Value::text(if d.num("year") as i64 & 1 == 1 {
+    Bar::horizontal_cols(timeseries(), "population", "year")
+        .fill_by(|d| {
+            if d.num("year") as i64 & 1 == 1 {
                 "odd"
             } else {
                 "even"
-            })
-        }))
-        .plot()
-        .y(|y| y.no_label().tick_format(""))
-        .color(|c| c.legend(true))
+            }
+        })
+        .into_plot()
+        .y_axis(Axis::new().no_label().tick_format(""))
+        .color_scale(ColorScale::new().legend(true))
 }
 
 #[test]

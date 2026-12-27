@@ -30,12 +30,12 @@ pub fn examples() -> Vec<Example> {
 }
 
 /// The month of a datum's `Date`, from zero: `d.Date.getUTCMonth()`.
-fn month(d: &Table) -> u32 {
+fn month(d: &Row) -> u32 {
     d.date("Date").map(|date| date.month0()).unwrap_or(0)
 }
 
 /// `(d) => d.Date.getUTCMonth() < 3 ? NaN : d.Close`
-fn close_after_march(d: &Table) -> f64 {
+fn close_after_march(d: &Row) -> f64 {
     if month(d) < 3 {
         f64::NAN
     } else {
@@ -45,7 +45,7 @@ fn close_after_march(d: &Table) -> f64 {
 
 /// `d3.shuffle(aapl.slice())`, seeded so the snapshot is stable.
 fn shuffled_aapl() -> Dataset {
-    let mut rows: Vec<Table> = data::aapl().into_iter().collect();
+    let mut rows: Vec<Row> = data::aapl().into_iter().collect();
     let mut state: u64 = 0x9E37_79B9_7F4A_7C15;
     for i in (1..rows.len()).rev() {
         state ^= state >> 12;
@@ -58,22 +58,24 @@ fn shuffled_aapl() -> Dataset {
 }
 
 /// The docs' `y: {transform: (d) => d / 1000, label: …}`.
-fn thousands(y: nsh_plot::ScaleOptions) -> nsh_plot::ScaleOptions {
-    y.transform(|d| d / 1000.).label("Unemployed (thousands)")
+fn thousands() -> Axis {
+    Axis::new()
+        .transform(|d| d / 1000.)
+        .label("Unemployed (thousands)")
 }
 
 /// `Plot.areaY(aapl, {x: "Date", y: "Close"}).plot()`
 fn e01() -> Plot {
-    area_y(data::aapl()).x("Date").y("Close").plot()
+    Area::vertical_cols(data::aapl(), "Date", "Close").into_plot()
 }
 
 fn e02() -> Plot {
     // `line: true` strokes the topline: drawn here as a lineY over the area.
-    Plot::plot()
-        .y(|y| y.grid(true))
-        .mark(area_y(data::aapl()).x("Date").y("Close").fill_opacity(0.3))
-        .mark(line_y(data::aapl()).x("Date").y("Close"))
-        .mark(rule_y([0.]))
+    Plot::new()
+        .y_axis(Axis::new().grid(true))
+        .layer(Area::vertical_cols(data::aapl(), "Date", "Close").fill_opacity(0.3))
+        .layer(Line::y_cols(data::aapl(), "Date", "Close"))
+        .layer(Rule::y(0.))
 }
 
 /// `Plot.areaY(d3.cumsum({length: 600}, d3.randomNormal())).plot()`
@@ -86,151 +88,129 @@ fn e03() -> Plot {
         sum += normal();
         [i as f64, sum]
     }));
-    area_y(walk).x("0").y("1").plot().no_labels()
+    Area::vertical_cols(walk, "0", "1").into_plot().no_labels()
 }
 
 /// `Plot.areaY(d3.shuffle(aapl.slice()), {x: "Date", y: "Close"}).plot()`
 fn e04() -> Plot {
-    area_y(shuffled_aapl()).x("Date").y("Close").plot()
+    Area::vertical_cols(shuffled_aapl(), "Date", "Close").into_plot()
 }
 
 /// `Plot.areaY(d3.shuffle(aapl.slice()), {x: "Date", y: "Close", sort: "Date"}).plot()`
 fn e05() -> Plot {
-    area_y(shuffled_aapl())
-        .x("Date")
-        .y("Close")
-        .sort("Date", false)
-        .plot()
+    Area::vertical_cols(shuffled_aapl(), "Date", "Close")
+        .sort_col("Date")
+        .into_plot()
 }
 
 fn e06() -> Plot {
-    Plot::plot()
-        .y(|y| y.label("Temperature (°F)").grid(true))
-        .mark(area_y(data::sftemp()).x("date").y1("low").y2("high"))
+    Plot::new()
+        .y_axis(Axis::new().label("Temperature (°F)").grid(true))
+        .layer(Area::vertical_band_cols(data::sftemp(), "date", "low", "high"))
 }
 
 fn e07() -> Plot {
-    Plot::plot()
-        .x(|x| x.no_label())
-        .y(|y| y.grid(true).reverse(true))
-        .mark(area_y(data::aapl()).x("Date").y("Close").fill_opacity(0.3))
-        .mark(line_y(data::aapl()).x("Date").y("Close"))
-        .mark(rule_y([0.]))
+    Plot::new()
+        .x_axis(Axis::new().no_label())
+        .y_axis(Axis::new().grid(true).reverse(true))
+        .layer(Area::vertical_cols(data::aapl(), "Date", "Close").fill_opacity(0.3))
+        .layer(Line::y_cols(data::aapl(), "Date", "Close"))
+        .layer(Rule::y(0.))
 }
 
 fn e08() -> Plot {
-    Plot::plot()
-        .x(|x| x.grid(true))
-        .mark(area_x(data::aapl()).y("Date").x("Close").fill_opacity(0.3))
-        .mark(line_x(data::aapl()).y("Date").x("Close"))
-        .mark(rule_x([0.]))
+    Plot::new()
+        .x_axis(Axis::new().grid(true))
+        .layer(Area::horizontal_cols(data::aapl(), "Close", "Date").fill_opacity(0.3))
+        .layer(Line::x_cols(data::aapl(), "Close", "Date"))
+        .layer(Rule::x(0.))
 }
 
 fn e09() -> Plot {
-    Plot::plot()
-        .y(|y| y.grid(true))
-        .mark(
-            area_y(data::aapl())
-                .x("Date")
-                .y(Channel::number(close_after_march))
+    Plot::new()
+        .y_axis(Axis::new().grid(true))
+        .layer(
+            Area::vertical(data::aapl(), |d| d.value("Date"), close_after_march)
+                .x_col("Date")
                 .fill_opacity(0.3),
         )
-        .mark(
-            line_y(data::aapl())
-                .x("Date")
-                .y(Channel::number(close_after_march)),
-        )
-        .mark(rule_y([0.]))
+        .layer(Line::y_x_col(data::aapl(), "Date").y_by(close_after_march))
+        .layer(Rule::y(0.))
 }
 
 fn e10() -> Plot {
     // `filter: (d) => d.Date.getUTCMonth() >= 3`, applied to the data.
     let filtered: Dataset = data::aapl().into_iter().filter(|d| month(d) >= 3).collect();
-    Plot::plot()
-        .y(|y| y.grid(true))
-        .mark(area_y(filtered).x("Date").y("Close").fill_opacity(0.3))
-        .mark(
-            line_y(data::aapl())
-                .x("Date")
-                .y(Channel::number(close_after_march)),
-        )
-        .mark(rule_y([0.]))
+    Plot::new()
+        .y_axis(Axis::new().grid(true))
+        .layer(Area::vertical_cols(filtered, "Date", "Close").fill_opacity(0.3))
+        .layer(Line::y_x_col(data::aapl(), "Date").y_by(close_after_march))
+        .layer(Rule::y(0.))
 }
 
 fn e11() -> Plot {
-    Plot::plot()
-        .y(thousands)
-        .mark(
-            area_y(data::bls_industry_unemployment())
-                .x("date")
-                .y("unemployed")
-                .fill("industry"),
+    Plot::new()
+        .y_axis(thousands())
+        .layer(
+            Area::vertical_cols(data::bls_industry_unemployment(), "date", "unemployed")
+                .fill_col("industry"),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
 
 fn e12() -> Plot {
-    Plot::plot().y(thousands).mark(
-        area_y(data::bls_industry_unemployment())
-            .x("date")
-            .y("unemployed")
-            .fill("industry")
-            .stack_offset(Offset::Wiggle),
+    Plot::new().y_axis(thousands()).layer(
+        Area::vertical_cols(data::bls_industry_unemployment(), "date", "unemployed")
+            .fill_col("industry")
+            .transform(Stack::y().offset(Offset::Wiggle)),
     )
 }
 
 fn e13() -> Plot {
-    Plot::plot()
-        .mark(
-            area_y(data::bls_industry_unemployment())
-                .x("date")
-                .y2("unemployed")
-                .z("industry")
+    Plot::new()
+        .layer(
+            Area::vertical_x_col(data::bls_industry_unemployment(), "date")
+                .y2_col("unemployed")
+                .series_col("industry")
                 .fill_opacity(0.1),
         )
-        .mark(
-            line_y(data::bls_industry_unemployment())
-                .x("date")
-                .y("unemployed")
-                .z("industry")
+        .layer(
+            Line::y_cols(data::bls_industry_unemployment(), "date", "unemployed")
+                .series_col("industry")
                 .stroke_width(1.),
         )
 }
 
 fn e14() -> Plot {
-    Plot::plot()
-        .color(|c| c.type_name("log").legend(true))
-        .mark(
-            area_y(data::aapl())
-                .x("Date")
-                .y("Close")
-                .fill("Volume")
-                .z(Value::Null),
+    Plot::new()
+        .color_scale(ColorScale::log().legend(true))
+        .layer(
+            Area::vertical_cols(data::aapl(), "Date", "Close")
+                .fill_col("Volume")
+                .series_by(|_| Value::Null),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
 
 fn e15() -> Plot {
     let industries = data::bls_industry_unemployment();
-    Plot::plot()
+    Plot::new()
         .height(720.)
         .no_axes()
-        .mark(
-            area_y(industries.clone())
-                .x("date")
-                .y("unemployed")
-                .fy("industry"),
+        .layer(
+            Area::vertical_cols(industries.clone(), "date", "unemployed")
+                .facet_y_col("industry"),
         )
-        .mark(
-            text(industries)
-                .text("industry")
-                .fy("industry")
-                .select(Selector::First, Some("industry"))
+        .layer(
+            Text::from_data(industries)
+                .text_col("industry")
+                .facet_y_col("industry")
+                .transform(Select::first().by("industry"))
                 .frame_anchor(FrameAnchor::TopLeft)
                 .dx(6.)
                 .dy(6.),
         )
-        .mark(frame())
+        .layer(Frame::new())
 }
 
 fn e16() -> Plot {
@@ -244,30 +224,31 @@ fn e16() -> Plot {
     let step = max / bands as f64;
     // `facet: {data: industries, y: "industry"}` facets every mark drawn
     // from the facet data; the port names the facet on each mark instead.
-    let mut plot = Plot::plot()
+    let mut plot = Plot::new()
         .height(720.)
         .no_axes()
-        .y(|y| y.domain([0., step]))
-        .color(|c| c.scheme("YlGnBu"));
+        .y_axis(Axis::new().domain(0.0..=step))
+        .color_scale(ColorScale::sequential(Scheme::YlGnBu));
     for i in 0..bands {
         let offset = i as f64 * step;
-        plot = plot.mark(
-            area_y(industries.clone())
-                .x("date")
-                .y(Channel::number(move |d| d.num("unemployed") - offset))
-                .fy("industry")
-                .fill(ColorChannel::value(move |_| Value::Number(i as f64)))
-                .clip(true),
+        plot = plot.layer(
+            Area::vertical(industries.clone(), |d| d.value("date"), move |d| {
+                d.num("unemployed") - offset
+            })
+            .x_col("date")
+            .facet_y_col("industry")
+            .fill_by(move |_| i as f64)
+            .clip(true),
         );
     }
-    plot.mark(
-        text(industries)
-            .text("industry")
-            .fy("industry")
-            .select(Selector::First, Some("industry"))
+    plot.layer(
+        Text::from_data(industries)
+            .text_col("industry")
+            .facet_y_col("industry")
+            .transform(Select::first().by("industry"))
             .frame_anchor(FrameAnchor::TopLeft)
             .dx(6.)
             .dy(6.),
     )
-    .mark(frame())
+    .layer(Frame::new())
 }

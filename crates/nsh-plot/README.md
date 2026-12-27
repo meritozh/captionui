@@ -1,13 +1,15 @@
 # nsh-plot
 
-A Plot-style visualization library for [Native Shell (NSH)](https://nsh.dev),
-following the model of
-[Observable Plot](https://observablehq.github.io/plot/getting-started): data is
-a collection of records, marks read *channels* from each record, scales turn
-channel values into positions and colors, and transforms reshape the data
-between the two. A chart is a `Plot` (or memoized `RetainedPlot`) value that
-renders as a high-performance, interactive NSH element backed by native
-Canvas 2D drawing.
+A Rust-idiomatic Grammar-of-Graphics data visualization library for
+[Native Shell (NSH)](https://nsh.dev), backed by native Canvas 2D drawing and a
+high-performance retained hover/tooltip layer.
+
+Pass typed Rust structs and slices directly to scoped layer builders
+(`Scatter`, `Line`, `Area`, `Bar`, `Histogram`, `Rule`, `Text`, …) with
+inferred closures, strongly-typed scales (`Axis`, `ColorScale`, `Scheme`), and
+composable transforms (`Bin`, `Group`, `Stack`, `Window`, `Normalize`,
+`Select`). Opt-in dynamic `Dataset` / `Row` support is included for runtime
+CSV/JSON data.
 
 ## Quick Start
 
@@ -15,15 +17,25 @@ Canvas 2D drawing.
 use nsh_core::prelude::*;
 use nsh_plot::prelude::*;
 
+struct Sale {
+    region: &'static str,
+    sales: f64,
+}
+
 let data = vec![
-    Table::empty().with("region", Value::text("North")).with("sales", Value::Number(158.)),
-    Table::empty().with("region", Value::text("South")).with("sales", Value::Number(42.)),
+    Sale { region: "North", sales: 158.0 },
+    Sale { region: "South", sales: 42.0 },
 ];
 
-let plot = Plot::new(data)
+let plot = Plot::from(data)
     .title("Sales by region")
-    .bar_y(|mark| mark.x("region").y("sales").corner_radius(4.))
-    .y_zero(true)
+    .y_axis(Axis::linear().zero(true).grid(true))
+    .with_layer(|rows| {
+        Bar::vertical(rows, |d| d.region, |d| d.sales)
+            .fill(Color::steel_blue())
+            .corner_radius(4.0)
+    })
+    .rule_y(0.0)
     .retained();
 
 view().h(px(440.)).child(plot)

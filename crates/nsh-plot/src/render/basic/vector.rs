@@ -24,14 +24,14 @@ pub(super) fn draw_vectors(prepared: &PreparedMark, ctx: &mut DrawContext<'_>) {
                     .mark
                     .length
                     .as_ref()
-                    .map(|channel| channel.read(&row.row))
+                    .and_then(|channel| channel.read_direct(&row.row))
                     .unwrap_or(style.length)
             });
             let rotate = prepared
                 .mark
                 .rotate
                 .as_ref()
-                .map(|channel| channel.read(&row.row))
+                .and_then(|channel| channel.read_direct(&row.row))
                 .unwrap_or(style.rotate);
             let color = colors.stroke(index);
             // The stem's ends, before rotation: the vector points up, so the

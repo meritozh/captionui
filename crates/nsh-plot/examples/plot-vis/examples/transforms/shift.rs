@@ -36,10 +36,7 @@ fn e01() -> Plot {
         let before = at(t - shift * 86_400)?;
         Some(d.clone().with("before", Value::Number(before)))
     }));
-    difference_y(paired)
-        .x("Date")
-        .y1("before")
-        .y2("Close")
-        .plot()
-        .y(|y| y.grid(true))
+    Difference::vertical_cols(paired, "Date", "before", "Close")
+        .into_plot()
+        .y_axis(Axis::new().grid(true))
 }

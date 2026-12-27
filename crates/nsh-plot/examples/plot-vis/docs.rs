@@ -794,7 +794,7 @@ pub fn BatchFixture() -> impl IntoElement {
                 .on_press(move || {
                     slots.update(|cards| {
                         let example = examples::example("marks", "fixture", 1, || {
-                            nsh_plot::Plot::plot().height(400.)
+                            nsh_plot::Plot::new().height(400.)
                         });
                         let mut pending = &mut cards[..];
                         while pending.first().is_some_and(|s| s.chart.is_some()) {
@@ -818,7 +818,7 @@ pub fn BatchFixture() -> impl IntoElement {
                         cards[1].chart =
                             Some((Rc::new((pointer.build)().height(400.).retained()), 400.));
                         cards[29].chart = Some((
-                            Rc::new(nsh_plot::Plot::plot().height(3600.).retained()),
+                            Rc::new(nsh_plot::Plot::new().height(3600.).retained()),
                             3600.,
                         ));
                     });

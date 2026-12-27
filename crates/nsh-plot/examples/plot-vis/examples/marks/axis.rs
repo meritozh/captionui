@@ -1,7 +1,5 @@
 //! Axis mark: `marks/axis.md`.
 
-use nsh_plot::ScaleOptions;
-
 use crate::prelude::*;
 
 pub fn examples() -> Vec<Example> {
@@ -55,31 +53,31 @@ fn no_ticks() -> Vec<Value> {
 
 /// The x domain `Plot.axisX(data)` takes from its ticks; an axis mark's
 /// ticks don't reach the scale, so the port pins it.
-fn ticks_domain(x: ScaleOptions) -> ScaleOptions {
-    x.domain([0., 1.])
+fn ticks_domain() -> Axis {
+    Axis::new().domain(0.0..=1.0)
 }
 
 fn e01() -> Plot {
-    Plot::plot()
-        .x(|x| x.percent(true).grid(true).axis(AxisAnchor::Both))
-        .mark(bar_x(data::alphabet()).x("frequency").y("letter"))
-        .mark(rule_x([0.]))
+    Plot::new()
+        .x_axis(Axis::new().percent(true).grid(true).anchor(AxisAnchor::Both))
+        .layer(Bar::horizontal_cols(data::alphabet(), "frequency", "letter"))
+        .layer(Rule::x(0.))
 }
 
 fn e02() -> Plot {
-    Plot::plot()
-        .x(|x| x.percent(true))
-        .mark(axis_x().axis_anchor(AxisAnchor::Top))
-        .mark(axis_x().axis_anchor(AxisAnchor::Bottom).no_axis_label())
-        .mark(bar_x(data::alphabet()).x("frequency").y("letter"))
-        .mark(
+    Plot::new()
+        .x_axis(Axis::new().percent(true))
+        .layer(AxisMark::x().anchor(AxisAnchor::Top))
+        .layer(AxisMark::x().anchor(AxisAnchor::Bottom).no_label())
+        .layer(Bar::horizontal_cols(data::alphabet(), "frequency", "letter"))
+        .layer(
             // `interval: 1` in percent units: a line every percentage point.
-            grid_x()
+            GridMark::x()
                 .tick_interval(Interval::Step(0.01))
-                .stroke("white")
+                .stroke(Color::WHITE)
                 .stroke_opacity(0.5),
         )
-        .mark(rule_x([0.]))
+        .layer(Rule::x(0.))
 }
 
 fn e03() -> Plot {
@@ -93,61 +91,61 @@ fn e03() -> Plot {
             ("Not enough politics", 0.12),
         ]
         .map(|(name, value)| {
-            Table::empty()
+            Row::empty()
                 .with("name", Value::text(name))
                 .with("value", Value::Number(value))
         }),
     );
-    Plot::plot()
+    Plot::new()
         // The axis's `marginBottom: 40`, as the plot's.
         .margin_bottom(40.)
-        .y(|y| y.percent(true))
-        .mark(axis_x().no_axis_label().line_width(8.))
-        .mark(axis_y().axis_label("Responses (%)"))
-        .mark(bar_y(responses).x("name").y("value"))
-        .mark(rule_y([0.]))
+        .y_axis(Axis::new().percent(true))
+        .layer(AxisMark::x().no_label().line_width(8.))
+        .layer(AxisMark::y().label("Responses (%)"))
+        .layer(Bar::vertical_cols(responses, "name", "value"))
+        .layer(Rule::y(0.))
 }
 
 fn e04() -> Plot {
     // `Plot.barX([42, 17, 32], {y: [...]})`: the values with their labels.
     let fruit = Dataset::new(
         [(42., "🍌 banana"), (17., "🍎 apple"), (32., "🍐 pear")].map(|(value, name)| {
-            Table::empty()
+            Row::empty()
                 .with("value", Value::Number(value))
                 .with("name", Value::text(name))
         }),
     );
-    Plot::plot()
+    Plot::new()
         .margin_top(0.)
         .margin_left(4.)
-        .x(|x| x.ticks(4).label("Yield (kg)"))
-        .mark(bar_x(fruit).x("value").y("name"))
-        .mark(
-            axis_y()
+        .x_axis(Axis::new().ticks(4).label("Yield (kg)"))
+        .layer(Bar::horizontal_cols(fruit, "value", "name"))
+        .layer(
+            AxisMark::y()
                 .text_anchor(TextAnchor::Start)
-                .fill("var(--vp-c-bg)")
+                .fill(Color::Background)
                 .dx(14.),
         )
 }
 
 fn e05() -> Plot {
-    Plot::plot()
+    Plot::new()
         .inset(10.)
-        .mark(frame().fill("#eaeaea"))
-        .mark(grid_y().stroke("white").stroke_opacity(1.))
-        .mark(grid_x().stroke("white").stroke_opacity(1.))
-        .mark(line(data::aapl()).x("Date").y("Close").stroke("black"))
+        .layer(Frame::new().fill(Color::hex(0xeaeaea)))
+        .layer(GridMark::y().stroke(Color::WHITE).stroke_opacity(1.))
+        .layer(GridMark::x().stroke(Color::WHITE).stroke_opacity(1.))
+        .layer(Line::cols(data::aapl(), "Date", "Close").stroke(Color::BLACK))
 }
 
 fn e06() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_left(0.)
         .inset_left(36.)
-        .x(|x| x.no_label().round(true))
-        .y(|y| y.round(true))
-        .mark(grid_y().dash([0.75, 2.]).stroke_opacity(1.))
-        .mark(
-            axis_y()
+        .x_axis(Axis::new().no_label().round(true))
+        .y_axis(Axis::new().round(true))
+        .layer(GridMark::y().dash([0.75, 2.]).stroke_opacity(1.))
+        .layer(
+            AxisMark::y()
                 .tick_size(0.)
                 .dx(38.)
                 .dy(-6.)
@@ -156,16 +154,16 @@ fn e06() -> Plot {
                 // formatter does not see the tick's index.
                 .tick_format(|v: &Value| format_number("", v.as_number().unwrap_or(0.))),
         )
-        .mark(rule_y([0.]))
-        .mark(line(data::aapl()).x("Date").y("Close").marker_end("dot"))
+        .layer(Rule::y(0.))
+        .layer(Line::cols(data::aapl(), "Date", "Close").marker_end(Marker::Dot))
 }
 
 fn e07() -> Plot {
-    Plot::plot()
-        .mark(rule_y([0.]))
-        .mark(axis_x().tick_interval(Interval::parse("3 months").expect("an interval")))
-        .mark(grid_x())
-        .mark(line(data::aapl()).x("Date").y("Close"))
+    Plot::new()
+        .layer(Rule::y(0.))
+        .layer(AxisMark::x().tick_interval(Interval::parse("3 months").expect("an interval")))
+        .layer(GridMark::x())
+        .layer(Line::cols(data::aapl(), "Date", "Close"))
 }
 
 fn e08() -> Plot {
@@ -175,94 +173,93 @@ fn e08() -> Plot {
         .iter()
         .cloned()
         .collect();
-    Plot::plot()
+    Plot::new()
         // `nice: d3.utcWeek` has no equivalent.
-        .x(|x| x.round(true))
-        .y(|y| y.inset(6.))
-        .mark(frame().fill("currentColor").fill_opacity(0.1))
-        .mark(frame().frame_anchor(FrameAnchor::Bottom))
-        .mark(
-            axis_x()
+        .x_axis(Axis::new().round(true))
+        .y_axis(Axis::new().inset(6.))
+        .layer(Frame::new().fill(Color::Current).fill_opacity(0.1))
+        .layer(Frame::new().frame_anchor(FrameAnchor::Bottom))
+        .layer(
+            AxisMark::x()
                 .tick_interval(Interval::parse("year").expect("an interval"))
                 .tick_size(28.)
                 .tick_padding(-11.)
                 .tick_format("  %Y")
                 .text_anchor(TextAnchor::Start),
         )
-        .mark(
-            axis_x()
+        .layer(
+            AxisMark::x()
                 .tick_interval(Interval::parse("month").expect("an interval"))
                 .tick_size(16.)
                 .tick_padding(-11.)
                 .tick_format("  %b")
                 .text_anchor(TextAnchor::Start),
         )
-        .mark(
-            grid_x()
+        .layer(
+            GridMark::x()
                 .tick_interval(Interval::parse("week").expect("an interval"))
-                .stroke("white")
+                .stroke(Color::WHITE)
                 .stroke_opacity(1.),
         )
-        .mark(line(slice).x("Date").y("Close").curve(Curve::Step))
+        .layer(Line::cols(slice, "Date", "Close").curve(Curve::Step))
 }
 
 fn e09() -> Plot {
     // `x: (y) => aapl.find((d) => d.Close >= y)?.Date` places each grid line
     // and tick at the date the price first reached it; the port's axis and
     // grid can't read the tick value, so they span the frame.
-    Plot::plot()
+    Plot::new()
         .margin_right(0.)
-        .mark(rule_y([0.]))
-        .mark(line(data::aapl()).x("Date").y("Close"))
-        .mark(grid_y())
-        .mark(axis_y())
+        .layer(Rule::y(0.))
+        .layer(Line::cols(data::aapl(), "Date", "Close"))
+        .layer(GridMark::y())
+        .layer(AxisMark::y())
 }
 
 /// `Plot.axisX(d3.ticks(0, 1, 10), {color: "red"}).plot()`
 fn e10() -> Plot {
-    axis_x()
+    AxisMark::x()
         .tick_values(ticks_0_1())
-        .color("red")
-        .plot()
-        .x(ticks_domain)
+        .color(Color::red())
+        .into_plot()
+        .x_axis(ticks_domain())
 }
 
 /// `Plot.axisX(d3.ticks(0, 1, 10), {stroke: Plot.identity, strokeWidth: 3, tickSize: 10}).plot()`
 fn e11() -> Plot {
     // `stroke: Plot.identity` reads each tick's value as its color.
-    axis_x()
+    AxisMark::x()
         .tick_values(ticks_0_1())
         .stroke_width(3.)
         .tick_size(10.)
-        .plot()
-        .x(ticks_domain)
+        .into_plot()
+        .x_axis(ticks_domain())
 }
 
 /// `Plot.axisX(d3.ticks(0, 1, 10), {fill: "red"}).plot()`
 fn e12() -> Plot {
-    axis_x()
+    AxisMark::x()
         .tick_values(ticks_0_1())
-        .fill("red")
-        .plot()
-        .x(ticks_domain)
+        .fill(Color::red())
+        .into_plot()
+        .x_axis(ticks_domain())
 }
 
 fn e13() -> Plot {
     // Fill the entire figure, placing the axis above its 30px label band.
-    Plot::plot()
+    Plot::new()
         .height(40.)
         .margin(0.)
         .inset_left(20.)
         .inset_right(20.)
-        .x(|x| x.domain([0., 100.]))
-        .mark(frame().fill("#777"))
-        .mark(
-            axis_x()
+        .x_axis(Axis::new().domain(0.0..=100.0))
+        .layer(Frame::new().fill(Color::hex(0x777777)))
+        .layer(
+            AxisMark::x()
                 .dy(-30.)
-                .fill("black")
-                .stroke("white")
-                .text_stroke("#ffffff99")
-                .text_stroke_width(3.),
+                .fill(Color::BLACK)
+                .stroke(Color::WHITE)
+                .halo(Color::hexa(0xffffff99), 3.),
         )
 }
 
@@ -270,58 +267,56 @@ fn e14() -> Plot {
     // The docs' `anchor` and `facetAnchor` inputs, at their defaults:
     // "bottom" and "auto". `Plot.axisFx({color: "blue", anchor: "top"})` has
     // no mark form; the fx axis is the plot's.
-    Plot::plot()
+    Plot::new()
         .margin_right(80.)
         .grid(true)
-        .fx_scale(|fx| fx.axis(AxisAnchor::Top))
-        .mark(frame())
-        .mark(
-            dot(data::penguins())
-                .x("culmen_length_mm")
-                .y("culmen_depth_mm")
-                .fx("sex")
-                .fy("species"),
+        .fx_axis(FacetAxis::new().anchor(AxisAnchor::Top))
+        .layer(Frame::new())
+        .layer(
+            Scatter::cols(data::penguins(), "culmen_length_mm", "culmen_depth_mm")
+                .facet_x_col("sex")
+                .facet_y_col("species"),
         )
-        .mark(axis_x().color("red").axis_anchor(AxisAnchor::Bottom))
+        .layer(AxisMark::x().color(Color::red()).anchor(AxisAnchor::Bottom))
 }
 
 fn e15() -> Plot {
     let axis = |anchor: AxisAnchor, label: &'static str, label_anchor: LabelAnchor| {
-        axis_x()
-            .axis_anchor(anchor)
-            .axis_label(label)
-            .axis_label_anchor(label_anchor)
+        AxisMark::x()
+            .anchor(anchor)
+            .label(label)
+            .label_anchor(label_anchor)
     };
-    Plot::plot()
+    Plot::new()
         .height(80.)
         .grid(true)
-        .x(|x| x.type_name("linear"))
-        .mark(axis(AxisAnchor::Top, "top-left", LabelAnchor::Start))
-        .mark(axis(AxisAnchor::Top, "top-center", LabelAnchor::Center).tick_values(no_ticks()))
-        .mark(axis(AxisAnchor::Top, "top-right", LabelAnchor::End).tick_values(no_ticks()))
-        .mark(axis(AxisAnchor::Bottom, "bottom-left", LabelAnchor::Start))
-        .mark(
+        .x_axis(Axis::linear())
+        .layer(axis(AxisAnchor::Top, "top-left", LabelAnchor::Start))
+        .layer(axis(AxisAnchor::Top, "top-center", LabelAnchor::Center).tick_values(no_ticks()))
+        .layer(axis(AxisAnchor::Top, "top-right", LabelAnchor::End).tick_values(no_ticks()))
+        .layer(axis(AxisAnchor::Bottom, "bottom-left", LabelAnchor::Start))
+        .layer(
             axis(AxisAnchor::Bottom, "bottom-center", LabelAnchor::Center).tick_values(no_ticks()),
         )
-        .mark(axis(AxisAnchor::Bottom, "bottom-right", LabelAnchor::End).tick_values(no_ticks()))
+        .layer(axis(AxisAnchor::Bottom, "bottom-right", LabelAnchor::End).tick_values(no_ticks()))
 }
 
 fn e16() -> Plot {
     let axis = |anchor: AxisAnchor, label: &'static str, label_anchor: LabelAnchor| {
-        axis_y()
-            .axis_anchor(anchor)
-            .axis_label(label)
-            .axis_label_anchor(label_anchor)
+        AxisMark::y()
+            .anchor(anchor)
+            .label(label)
+            .label_anchor(label_anchor)
     };
-    Plot::plot()
+    Plot::new()
         .grid(true)
-        .y(|y| y.type_name("linear"))
-        .mark(axis(AxisAnchor::Left, "left-top", LabelAnchor::End))
-        .mark(axis(AxisAnchor::Left, "left-center", LabelAnchor::Center).tick_values(no_ticks()))
-        .mark(axis(AxisAnchor::Left, "left-bottom", LabelAnchor::Start).tick_values(no_ticks()))
-        .mark(axis(AxisAnchor::Right, "right-top", LabelAnchor::End))
-        .mark(axis(AxisAnchor::Right, "right-center", LabelAnchor::Center).tick_values(no_ticks()))
-        .mark(axis(AxisAnchor::Right, "right-bottom", LabelAnchor::Start).tick_values(no_ticks()))
+        .y_axis(Axis::linear())
+        .layer(axis(AxisAnchor::Left, "left-top", LabelAnchor::End))
+        .layer(axis(AxisAnchor::Left, "left-center", LabelAnchor::Center).tick_values(no_ticks()))
+        .layer(axis(AxisAnchor::Left, "left-bottom", LabelAnchor::Start).tick_values(no_ticks()))
+        .layer(axis(AxisAnchor::Right, "right-top", LabelAnchor::End))
+        .layer(axis(AxisAnchor::Right, "right-center", LabelAnchor::Center).tick_values(no_ticks()))
+        .layer(axis(AxisAnchor::Right, "right-bottom", LabelAnchor::Start).tick_values(no_ticks()))
 }
 
 #[test]

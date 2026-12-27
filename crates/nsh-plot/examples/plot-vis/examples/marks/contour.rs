@@ -43,7 +43,7 @@ fn grid() -> Dataset {
             .flat_map(|x| (0..10).map(move |y| f64::from(x * y)))
             .enumerate()
             .map(|(i, value)| {
-                Table::empty()
+                Row::empty()
                     .with(nsh_plot::table::VALUE, value)
                     .with("index", i as f64)
             }),
@@ -51,11 +51,11 @@ fn grid() -> Dataset {
 }
 
 /// `x: (d, i) => i % grid.width + 0.5, y: (d, i) => Math.floor(i / grid.width) + 0.5`
-fn grid_text() -> TextMark {
-    text(grid())
-        .text(Channel::identity())
-        .x(Channel::number(|d| d.num("index") % 10. + 0.5))
-        .y(Channel::number(|d| (d.num("index") / 10.).floor() + 0.5))
+fn grid_text() -> Text<'static, Row> {
+    Text::from_data(grid())
+        .text_identity()
+        .x_by(|d| d.num("index") % 10. + 0.5)
+        .y_by(|d| (d.num("index") / 10.).floor() + 0.5)
 }
 
 /// The page's `vapor`: a 360 × 180 grid of water vapor, `99999.0` for missing.
@@ -78,7 +78,7 @@ fn vapor() -> Dataset {
 /// `Plot.contour(volcano.values, {width: volcano.width, height: volcano.height}).plot()`
 fn e01() -> Plot {
     let (width, height, values) = volcano();
-    contour(values).grid(width, height).plot()
+    Contour::from_data(values).grid(width, height).into_plot()
 }
 
 /// ```js
@@ -96,13 +96,13 @@ fn e01() -> Plot {
 /// ```
 fn e02() -> Plot {
     let (width, height, values) = volcano();
-    Plot::plot()
-        .color(|c| c.legend(true).label("Elevation (m)"))
-        .mark(
-            contour(values)
+    Plot::new()
+        .color_scale(ColorScale::new().legend(true).label("Elevation (m)"))
+        .layer(
+            Contour::from_data(values)
                 .grid(width, height)
-                .fill(ColorChannel::identity())
-                .stroke("black"),
+                .fill_identity()
+                .stroke(Color::BLACK),
         )
 }
 
@@ -122,11 +122,11 @@ fn e02() -> Plot {
 /// })
 /// ```
 fn e03() -> Plot {
-    Plot::plot()
+    Plot::new()
         .grid(true)
-        .x(|x| x.domain([0., 10.]).label("column"))
-        .y(|y| y.domain([0., 10.]).label("row"))
-        .mark(grid_text().fill(ColorChannel::identity()))
+        .x_axis(Axis::new().domain(0.0..=10.0).label("column"))
+        .y_axis(Axis::new().domain(0.0..=10.0).label("row"))
+        .layer(grid_text().fill_identity())
 }
 
 /// ```js
@@ -148,45 +148,39 @@ fn e03() -> Plot {
 /// })
 /// ```
 fn e04() -> Plot {
-    Plot::plot()
-        .mark(
-            contour(grid())
+    Plot::new()
+        .layer(
+            Contour::from_data(grid())
                 .grid(10, 10)
-                .fill(ColorChannel::identity())
-                .contour_interval(5.),
+                .fill_identity()
+                .threshold_interval(5.),
         )
-        .mark(grid_text().fill("white"))
+        .layer(grid_text().fill(Color::WHITE))
 }
 
 /// `Plot.dot(ca55, {x: "LONGITUDE", y: "LATITUDE", fill: "MAG_IGRF90"}).plot({color: {type: "diverging"}})`
 fn e05() -> Plot {
-    dot(data::ca55())
-        .x("LONGITUDE")
-        .y("LATITUDE")
-        .fill("MAG_IGRF90")
-        .plot()
-        .color(|c| c.type_name("diverging"))
+    Scatter::cols(data::ca55(), "LONGITUDE", "LATITUDE")
+        .fill_col("MAG_IGRF90")
+        .into_plot()
+        .color_scale(ColorScale::typed(ScaleType::Diverging))
 }
 
 /// `Plot.contour(ca55, {x: "LONGITUDE", y: "LATITUDE", fill: "MAG_IGRF90"}).plot({color: {type: "diverging"}})`
 fn e06() -> Plot {
-    contour(data::ca55())
-        .x("LONGITUDE")
-        .y("LATITUDE")
-        .fill("MAG_IGRF90")
-        .plot()
-        .color(|c| c.type_name("diverging"))
+    Contour::cols(data::ca55(), "LONGITUDE", "LATITUDE")
+        .fill_col("MAG_IGRF90")
+        .into_plot()
+        .color_scale(ColorScale::typed(ScaleType::Diverging))
 }
 
 /// `Plot.contour(ca55, {x: "LONGITUDE", y: "LATITUDE", fill: "MAG_IGRF90", blur: 4}).plot({color: {type: "diverging"}})`
 fn e07() -> Plot {
-    contour(data::ca55())
-        .x("LONGITUDE")
-        .y("LATITUDE")
-        .fill("MAG_IGRF90")
+    Contour::cols(data::ca55(), "LONGITUDE", "LATITUDE")
+        .fill_col("MAG_IGRF90")
         .blur(4.)
-        .plot()
-        .color(|c| c.type_name("diverging"))
+        .into_plot()
+        .color_scale(ColorScale::typed(ScaleType::Diverging))
 }
 
 /// ```js
@@ -215,28 +209,25 @@ fn e07() -> Plot {
 /// The contours are traced on the grid and then projected, so they stay
 /// within the sphere that `clip: "sphere"` clips to.
 fn e08() -> Plot {
-    Plot::plot()
-        .projection("equal-earth")
-        .color(|c| {
-            c.scheme("BuPu")
-                .domain([0., 6.])
+    Plot::new()
+        .projection(GeoProjection::equal_earth())
+        .color_scale(
+            ColorScale::sequential(Scheme::BuPu)
+                .domain(0.0..=6.0)
                 .legend(true)
-                .label("Water vapor (cm)")
-        })
-        .mark(
-            contour(vapor())
-                .fill(ColorChannel::identity())
+                .label("Water vapor (cm)"),
+        )
+        .layer(
+            Contour::from_data(vapor())
+                .fill_identity()
                 .grid(360, 180)
-                .x1(Value::Number(-180.))
-                .y1(Value::Number(90.))
-                .x2(Value::Number(180.))
-                .y2(Value::Number(-90.))
+                .bounds(-180., 180., 90., -90.)
                 .blur(1.)
-                .stroke("black")
+                .stroke(Color::BLACK)
                 .stroke_width(0.5)
                 .clip_sphere(),
         )
-        .mark(geo(nsh_plot::geo::sphere()).stroke("black"))
+        .layer(Geo::sphere().stroke(Color::BLACK))
 }
 
 /// ```js
@@ -260,18 +251,18 @@ fn e08() -> Plot {
 /// `tickSpacing` has no port. `.sample` sets the value, and
 /// `fill: Plot.identity` fills the isobands with it, as Plot's `fill: (x, y) => …` does.
 fn e09() -> Plot {
-    Plot::plot()
+    Plot::new()
         .aspect_ratio(1.)
-        .x(|x| x.label("x"))
-        .y(|y| y.label("y"))
-        .color(|c| c.type_name("diverging").legend(true).label("sin(x) cos(y)"))
-        .mark(
-            contour(Dataset::default())
-                .sample(|x, y| x.sin() * y.cos())
-                .fill(ColorChannel::identity())
-                .x1(Value::Number(0.))
-                .y1(Value::Number(0.))
-                .x2(Value::Number(6. * PI))
-                .y2(Value::Number(4. * PI)),
+        .x_axis(Axis::new().label("x"))
+        .y_axis(Axis::new().label("y"))
+        .color_scale(
+            ColorScale::typed(ScaleType::Diverging)
+                .legend(true)
+                .label("sin(x) cos(y)"),
+        )
+        .layer(
+            Contour::sample(|x, y| x.sin() * y.cos())
+                .fill_identity()
+                .bounds(0., 6. * PI, 0., 4. * PI),
         )
 }

@@ -16,45 +16,40 @@ pub fn examples() -> Vec<Example> {
 }
 
 fn e01() -> Plot {
-    Plot::plot()
-        .mark(
-            dot(data::penguins())
-                .x("culmen_length_mm")
-                .y("culmen_depth_mm")
-                .stroke("sex"),
+    Plot::new()
+        .layer(
+            Scatter::cols(data::penguins(), "culmen_length_mm", "culmen_depth_mm")
+                .stroke_col("sex"),
         )
-        .mark(
-            crosshair(data::penguins())
-                .x("culmen_length_mm")
-                .y("culmen_depth_mm"),
-        )
+        .layer(Crosshair::xy_cols(
+            data::penguins(),
+            "culmen_length_mm",
+            "culmen_depth_mm",
+        ))
 }
 
 fn e02() -> Plot {
-    Plot::plot()
-        .mark(line(data::aapl()).x("Date").y("Close"))
-        .mark(crosshair_x(data::aapl()).x("Date").y("Close"))
+    Plot::new()
+        .layer(Line::cols(data::aapl(), "Date", "Close"))
+        .layer(Crosshair::x_cols(data::aapl(), "Date", "Close"))
 }
 
 fn e03() -> Plot {
-    Plot::plot()
-        .mark(tick_x(data::penguins()).x("body_mass_g"))
-        .mark(crosshair_x(data::penguins()).x("body_mass_g"))
+    Plot::new()
+        .layer(Tick::x_col(data::penguins(), "body_mass_g"))
+        .layer(Crosshair::x_col(data::penguins(), "body_mass_g"))
 }
 
 fn e04() -> Plot {
-    Plot::plot()
-        .mark(
-            dot(data::penguins())
-                .x("culmen_length_mm")
-                .y("culmen_depth_mm")
-                .stroke("sex"),
+    Plot::new()
+        .layer(
+            Scatter::cols(data::penguins(), "culmen_length_mm", "culmen_depth_mm")
+                .stroke_col("sex"),
         )
-        .mark(
-            crosshair(data::penguins())
-                .x("culmen_length_mm")
-                .y("culmen_depth_mm")
-                .color("sex")
+        .layer(
+            Crosshair::xy_cols(data::penguins(), "culmen_length_mm", "culmen_depth_mm")
+                .stroke_col("sex")
+                .fill_col("sex")
                 .opacity(0.5),
         )
 }

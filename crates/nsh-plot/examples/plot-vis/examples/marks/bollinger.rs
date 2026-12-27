@@ -3,7 +3,6 @@
 use chrono::NaiveDate;
 
 use crate::prelude::*;
-use nsh_plot::Mapper;
 
 pub fn examples() -> Vec<Example> {
     vec![
@@ -19,77 +18,72 @@ pub fn examples() -> Vec<Example> {
 const N: usize = 20;
 const K: f32 = 2.;
 
-fn date(year: i32, month: u32, day: u32) -> Value {
-    Value::date(NaiveDate::from_ymd_opt(year, month, day).expect("a valid date"))
+fn date(year: i32, month: u32, day: u32) -> NaiveDate {
+    NaiveDate::from_ymd_opt(year, month, day).expect("a valid date")
 }
 
 /// `Plot.bollingerY(aapl, {x: "Date", y: "Close", n, k}).plot()`
 fn e01() -> Plot {
-    bollinger_y(data::aapl())
-        .x("Date")
-        .y("Close")
-        .bollinger(N, K)
-        .plot()
+    Bollinger::y_cols(data::aapl(), "Date", "Close")
+        .window(N)
+        .std_dev(K)
+        .into_plot()
 }
 
 /// `Plot.mapY(Plot.bollinger({n: 20, k: ±2}), {x: "Date", y: "Close"})`:
 /// each close replaced by the band's edge.
 fn e02() -> Plot {
-    Plot::plot()
-        .mark(
-            line_y(data::aapl())
-                .x("Date")
-                .y("Close")
-                .map_y(Mapper::bollinger(20, -2.))
-                .stroke("red"),
+    Plot::new()
+        .layer(
+            Line::y_cols(data::aapl(), "Date", "Close")
+                .transform(Map::y(Mapper::bollinger(20, -2.)))
+                .stroke(Color::red()),
         )
-        .mark(
-            line_y(data::aapl())
-                .x("Date")
-                .y("Close")
-                .map_y(Mapper::bollinger(20, 2.))
-                .stroke("green"),
+        .layer(
+            Line::y_cols(data::aapl(), "Date", "Close")
+                .transform(Map::y(Mapper::bollinger(20, 2.)))
+                .stroke(Color::green()),
         )
-        .mark(line_y(data::aapl()).x("Date").y("Close"))
+        .layer(Line::y_cols(data::aapl(), "Date", "Close"))
 }
 
 fn e03() -> Plot {
-    Plot::plot()
-        .x(|x| x.domain([date(2014, 1, 1), date(2014, 6, 1)]))
-        .y(|y| y.domain([68., 92.]).grid(true))
-        .color(|c| c.domain([-1., 0., 1.]).colors(["red", "black", "green"]))
-        .mark(
-            bollinger_y(data::aapl())
-                .x("Date")
-                .y("Close")
-                .stroke("none")
+    Plot::new()
+        .x_axis(Axis::new().domain(date(2014, 1, 1)..=date(2014, 6, 1)))
+        .y_axis(Axis::new().domain(68.0..=92.0).grid(true))
+        .color_scale(
+            ColorScale::new()
+                .domain([-1., 0., 1.])
+                .colors([Color::red(), Color::BLACK, Color::green()]),
+        )
+        .layer(
+            Bollinger::y_cols(data::aapl(), "Date", "Close")
+                .stroke(Color::none())
                 .clip(true),
         )
-        .mark(
-            rule_x(data::aapl())
-                .x("Date")
-                .y1("Low")
-                .y2("High")
+        .layer(
+            Rule::x_col(data::aapl(), "Date")
+                .y1_col("Low")
+                .y2_col("High")
                 .stroke_width(1.)
                 .clip(true),
         )
-        .mark(
-            rule_x(data::aapl())
-                .x("Date")
-                .y1("Open")
-                .y2("Close")
+        .layer(
+            Rule::x_col(data::aapl(), "Date")
+                .y1_col("Open")
+                .y2_col("Close")
                 .stroke_width(3.)
-                .stroke(ColorChannel::number(|d| {
+                .stroke_by(|d| {
                     let change = d.num("Close") - d.num("Open");
                     if change == 0. { 0. } else { change.signum() }
-                }))
+                })
                 .clip(true),
         )
 }
 
 /// `Plot.bollingerX(aapl, {y: "Date", x: "Close"}).plot()`
 fn e04() -> Plot {
-    bollinger_x(data::aapl()).y("Date").x("Close").plot()
+    Bollinger::x_cols(data::aapl(), "Close", "Date").into_plot()
 }
 
 /// `Plot.bollingerY(aapl.map((d) => d.Close)).plot()`
@@ -103,5 +97,5 @@ fn e05() -> Plot {
             .enumerate()
             .map(|(i, d)| [i as f64, d.num("Close")]),
     );
-    bollinger_y(closes).x("0").y("1").plot().no_labels()
+    Bollinger::y_cols(closes, "0", "1").into_plot().no_labels()
 }

@@ -1,7 +1,7 @@
 //! Shorthand: `features/shorthand.md`.
 
 use crate::prelude::*;
-use nsh_plot::{Dodge, DodgeAnchor};
+use nsh_plot::table::VALUE;
 
 pub fn examples() -> Vec<Example> {
     let builds: [fn() -> Plot; 20] = [
@@ -108,107 +108,108 @@ fn gene() -> Dataset {
 
 /// `Plot.lineY(numbers).plot()`
 fn e01() -> Plot {
-    line_y(numbers()).plot()
+    Line::from_values(NUMBERS).into_plot()
 }
 
 /// `Plot.areaY(numbers).plot()`
 fn e02() -> Plot {
-    area_y(numbers()).plot()
+    Area::vertical_values(NUMBERS).into_plot()
 }
 
 /// `Plot.rectY(numbers).plot()`
 fn e03() -> Plot {
-    rect_y(numbers()).plot()
+    Rect::vertical_data(numbers()).into_plot()
 }
 
 /// `Plot.barY(numbers).plot()`
 fn e04() -> Plot {
-    bar_y(numbers()).plot()
+    Bar::vertical_values(NUMBERS).into_plot()
 }
 
 /// `Plot.cellX(numbers).plot()`
 fn e05() -> Plot {
-    cell_x(numbers()).plot()
+    Cell::x_values(NUMBERS).into_plot()
 }
 
 /// `Plot.dotX(numbers).plot()`
 fn e06() -> Plot {
-    dot_x(numbers()).plot()
+    Scatter::x_values(NUMBERS).into_plot()
 }
 
 /// `Plot.ruleX(numbers).plot()`
 fn e07() -> Plot {
-    rule_x(numbers()).plot()
+    Rule::x_values(NUMBERS).into_plot()
 }
 
 /// `Plot.tickX(numbers).plot()`
 fn e08() -> Plot {
-    tick_x(numbers()).plot()
+    Tick::x_values(NUMBERS).into_plot()
 }
 
 /// `Plot.vectorX(numbers).plot()`
 fn e09() -> Plot {
-    vector_x(numbers()).plot()
+    Vector::x(NUMBERS, |&v| v).into_plot()
 }
 
 /// `Plot.textX(numbers).plot()`
 fn e10() -> Plot {
-    text_x(numbers()).plot()
+    Text::x_data(numbers()).into_plot()
 }
 
 /// `Plot.boxX(numbers).plot()`
 fn e11() -> Plot {
-    box_x(numbers()).plot()
+    BoxPlot::horizontal_col(numbers(), VALUE).into_plot()
 }
 
 /// `Plot.rectY(numbers, Plot.binX()).plot()`
 fn e12() -> Plot {
-    rect_y(numbers()).bin(Thresholds::Auto).plot()
+    Rect::vertical_data(numbers())
+        .transform(Bin::auto())
+        .into_plot()
 }
 
 /// `Plot.barY(gene, Plot.groupX()).plot()`
 fn e13() -> Plot {
-    bar_y(gene()).group_x().plot()
+    Bar::vertical_data(gene())
+        .transform(Group::x())
+        .into_plot()
 }
 
 /// `Plot.dotX(numbers, Plot.dodgeY()).plot()`
 fn e14() -> Plot {
     // Plot's dodgeY packs from the bottom by default.
-    dot_x(numbers())
-        .dodge(Dodge {
-            anchor: DodgeAnchor::End,
-            ..Dodge::default()
-        })
-        .plot()
+    Scatter::x_values(NUMBERS)
+        .transform(Dodge::y(DodgeAnchor::End))
+        .into_plot()
 }
 
 /// `Plot.line(timeSeries).plot()`
 fn e15() -> Plot {
-    line(time_series()).plot()
+    Line::from_data(time_series()).into_plot()
 }
 
 /// `Plot.area(timeSeries).plot()`: there is no plain `area` mark, so this
 /// is `areaY`, reading the tuples' `x` and `y`.
 fn e16() -> Plot {
-    area_y(time_series()).x("0").y("1").plot()
+    Area::vertical_cols(time_series(), "0", "1").into_plot()
 }
 
 /// `Plot.dot(timeSeries).plot()`
 fn e17() -> Plot {
-    dot(time_series()).plot()
+    Scatter::from_data(time_series()).into_plot()
 }
 
 /// `Plot.vector(timeSeries).plot()`
 fn e18() -> Plot {
-    vector(time_series()).plot()
+    Vector::from_data(time_series()).into_plot()
 }
 
 /// `Plot.text(timeSeries).plot()`
 fn e19() -> Plot {
-    text(time_series()).plot()
+    Text::from_data(time_series()).into_plot()
 }
 
 /// `Plot.cell(matrix).plot()`
 fn e20() -> Plot {
-    cell(matrix()).plot()
+    Cell::from_data(matrix()).into_plot()
 }

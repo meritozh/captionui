@@ -15,59 +15,57 @@ pub fn examples() -> Vec<Example> {
 
 /// `Plot.frame().plot({x: {domain: [0, 1], grid: true}})`
 fn e01() -> Plot {
-    frame().plot().x(|x| x.domain([0., 1.]).grid(true))
+    Frame::new()
+        .into_plot()
+        .x_axis(Axis::new().domain(0.0..=1.0).grid(true))
 }
 
 fn e02() -> Plot {
     // The docs' `framed` toggle, checked by default.
     let framed = true;
-    let plot = Plot::plot().grid(true).inset(10.);
-    let plot = if framed { plot.mark(frame()) } else { plot };
-    plot.mark(
-        dot(data::penguins())
-            .x("culmen_length_mm")
-            .y("culmen_depth_mm")
-            .fill("#eee"),
+    let plot = Plot::new().grid(true).inset(10.);
+    let plot = if framed { plot.layer(Frame::new()) } else { plot };
+    plot.layer(
+        Scatter::cols(data::penguins(), "culmen_length_mm", "culmen_depth_mm")
+            .fill(Color::hex(0xeeeeee)),
     )
-    .mark(
-        dot(data::penguins())
-            .x("culmen_length_mm")
-            .y("culmen_depth_mm")
-            .fx("species"),
+    .layer(
+        Scatter::cols(data::penguins(), "culmen_length_mm", "culmen_depth_mm")
+            .facet_x_col("species"),
     )
 }
 
 /// `Plot.frame({stroke: "red"}).plot({x: {domain: [0, 1], grid: true}})`
 fn e03() -> Plot {
-    frame()
-        .stroke("red")
-        .plot()
-        .x(|x| x.domain([0., 1.]).grid(true))
+    Frame::new()
+        .stroke(Color::red())
+        .into_plot()
+        .x_axis(Axis::new().domain(0.0..=1.0).grid(true))
 }
 
 fn e04() -> Plot {
-    Plot::plot()
+    Plot::new()
         .inset(30.)
-        // `fill: 0`, a constant through the color scale.
-        .mark(frame().fill(ColorChannel::number(|_| 0.)))
-        .mark(
-            density(data::faithful())
-                .x("waiting")
-                .y("eruptions")
-                .fill("density"),
+        .layer(Frame::new().fill_value(0.))
+        .layer(
+            Density::xy_cols(data::faithful(), "waiting", "eruptions").fill_col("density"),
         )
 }
 
 fn e05() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_left(80.)
         .inset(10.)
-        .mark(frame().fy(Value::text("Gentoo")))
-        .mark(dot(data::penguins()).x("body_mass_g").fy("species"))
+        .layer(Frame::new().facet_y("Gentoo"))
+        .layer(
+            Scatter::from_data(data::penguins())
+                .x_set_col("body_mass_g")
+                .facet_y_col("species"),
+        )
 }
 
 fn e06() -> Plot {
-    Plot::plot()
-        .x(|x| x.domain([0., 1.]).grid(true))
-        .mark(frame().stroke("red").axis_anchor(AxisAnchor::Bottom))
+    Plot::new()
+        .x_axis(Axis::new().domain(0.0..=1.0).grid(true))
+        .layer(Frame::new().stroke(Color::red()).anchor(AxisAnchor::Bottom))
 }

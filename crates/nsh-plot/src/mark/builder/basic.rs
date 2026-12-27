@@ -4,13 +4,7 @@
 use super::typed_marks;
 
 typed_marks! {
-    /// A dot mark, Plot's `dot`: one symbol per datum.
-    ///
-    /// ```
-    /// # use nsh_plot::mark::DotMark;
-    /// # use nsh_plot::prelude::*;
-    /// DotMark::new().x("date").y("value").r(4.);
-    /// ```
+    /// Low-level internal dot mark builder (prefer [`crate::Scatter`]).
     DotMark = Dot;
     /// A dot at each x with no y, Plot's `dotX`.
     DotXMark = DotX;
@@ -114,7 +108,7 @@ impl BarYMark {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::prelude::*;
+    use crate::test_prelude::*;
 
     #[test]
     fn builders_share_channels() {

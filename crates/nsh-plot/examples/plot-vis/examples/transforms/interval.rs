@@ -19,32 +19,27 @@ fn last_40() -> Dataset {
 
 /// The docs' `y: {transform: (d) => d / 1e6, label: …}`: the volume in
 /// millions.
-fn millions(y: nsh_plot::ScaleOptions) -> nsh_plot::ScaleOptions {
+fn millions(y: Axis) -> Axis {
     y.transform(|d| d / 1e6)
         .label("Daily trade volume (millions)")
 }
 
 /// `Plot.barY(aapl.slice(-40), {x: "Date", y: "Volume"})` on a band x.
 fn e01() -> Plot {
-    Plot::plot()
+    Plot::new()
         .margin_bottom(80.)
-        .x(|x| x.type_name("band"))
-        .y(millions)
-        .mark(bar_y(last_40()).x("Date").y("Volume"))
-        .mark(rule_y([0.]))
+        .x_axis(Axis::band())
+        .y_axis(millions(Axis::new()))
+        .layer(Bar::vertical_cols(last_40(), "Date", "Volume"))
+        .layer(Rule::y(0.))
 }
 
 /// `Plot.rectY(aapl.slice(-40), {x: "Date", interval: "day", y: "Volume"})`
 fn e02() -> Plot {
-    Plot::plot()
-        .y(|y| millions(y.grid(true)))
-        .mark(
-            rect_y(last_40())
-                .x("Date")
-                .interval(Interval::Day)
-                .y("Volume"),
-        )
-        .mark(rule_y([0.]))
+    Plot::new()
+        .y_axis(millions(Axis::new().grid(true)))
+        .layer(Rect::vertical_cols(last_40(), "Date", "Volume").interval(Interval::Day))
+        .layer(Rule::y(0.))
 }
 
 /// `Plot.barY(aapl.slice(-40), {x: "Date", y: "Volume", interval: 5e6})`
@@ -53,16 +48,15 @@ fn e02() -> Plot {
 /// `[floor, floor + 5e6)` bars) is missing, as the library's interval
 /// buckets the x channel; the port computes each bucket's `y1` and `y2`.
 fn e03() -> Plot {
-    let floor = |d: &Table| (d.num("Volume") / 5e6).floor() * 5e6;
-    Plot::plot()
+    let floor = |d: &Row| (d.num("Volume") / 5e6).floor() * 5e6;
+    Plot::new()
         .margin_bottom(80.)
-        .x(|x| x.type_name("band"))
-        .y(|y| millions(y.grid(true)))
-        .mark(
-            bar_y(last_40())
-                .x("Date")
-                .y1(Channel::number(floor))
-                .y2(Channel::number(move |d| floor(d) + 5e6)),
+        .x_axis(Axis::band())
+        .y_axis(millions(Axis::new().grid(true)))
+        .layer(
+            Bar::vertical_x_col(last_40(), "Date")
+                .y1(floor)
+                .y2(move |d| floor(d) + 5e6),
         )
-        .mark(rule_y([0.]))
+        .layer(Rule::y(0.))
 }
